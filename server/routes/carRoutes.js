@@ -7,7 +7,7 @@ import { createCarSchema, submitCapaSchema, verifyCarSchema } from '../validatio
 
 const router = Router()
 
-router.get('/car', listCars)
+router.get('/car', requirePermission(['view_car_reports', 'reports', 'dcc', 'dashboard', 'iso']), listCars)
 router.post('/car', requirePermission(['create_car_report', 'create_report']), validateRequest(createCarSchema), createCar)
 router.get('/car/recurring-trends', requirePermission(['view_car_reports', 'reports', 'dcc', 'dashboard']), getCarRecurringTrends)
 router.get('/car/:id', requirePermission(['view_car_reports', 'reports', 'dcc', 'iso']), getCarById)

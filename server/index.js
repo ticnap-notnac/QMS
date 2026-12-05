@@ -86,16 +86,8 @@ app.get('/api/health', (req, res) => res.status(200).json({ status: 'ok' }))
 // External Public API v1 gateway (Must be mounted BEFORE the catch-all /api authMiddleware routes)
 app.use('/api/v1/external', externalApiRouter)
 
-app.use('/api/users', authMiddleware, userRoutes)
-app.use('/api/roles', authMiddleware, roleRoutes)
-app.use('/api/departments', authMiddleware, departmentRoutes)
-app.use('/api', authMiddleware, locationRoutes)
-app.use('/api', authMiddleware, productTypeRoutes)
-app.use('/api', authMiddleware, productRoutes)
-app.use('/api', authMiddleware, issueTypeRoutes)
-app.use('/api', authMiddleware, positionRoutes)
-// Client-side error reporting — must be before authMiddleware so unauthenticated
-// browsers (e.g. on a failed login) can still POST errors without a 401
+// Client-side error reporting — mounted before catch-all /api authMiddleware so
+// unauthenticated browsers (e.g. on a failed login) can report errors, strictly rate-limited
 const clientErrorLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
@@ -104,6 +96,15 @@ const clientErrorLimiter = rateLimit({
   legacyHeaders: false,
 })
 app.post('/api/logs/client-error', clientErrorLimiter, logClientError)
+
+app.use('/api/users', authMiddleware, userRoutes)
+app.use('/api/roles', authMiddleware, roleRoutes)
+app.use('/api/departments', authMiddleware, departmentRoutes)
+app.use('/api', authMiddleware, locationRoutes)
+app.use('/api', authMiddleware, productTypeRoutes)
+app.use('/api', authMiddleware, productRoutes)
+app.use('/api', authMiddleware, issueTypeRoutes)
+app.use('/api', authMiddleware, positionRoutes)
 
 app.use('/api/logs', authMiddleware, logRoutes)
 if (process.env.NODE_ENV !== 'production') {

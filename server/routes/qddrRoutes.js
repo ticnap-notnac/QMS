@@ -6,7 +6,7 @@ import { createQddrSchema, updateQddrSchema } from '../validations/qddrValidatio
 
 const router = Router()
 
-router.get('/qddr', listQddrs)
+router.get('/qddr', requirePermission(['view_qddr_reports', 'reports', 'dcc', 'dashboard', 'admin_panel']), listQddrs)
 router.post('/qddr', requirePermission(['create_qddr_report', 'create_report']), validateRequest(createQddrSchema), createQddr)
 router.get('/qddr/recurring-trends', requirePermission(['view_qddr_reports', 'reports', 'dcc', 'dashboard']), getQddrRecurringTrends)
 router.put('/qddr/:id', requirePermission(['accept_decline_report', 'create_qddr_report', 'create_report', 'edit_delete_report']), validateRequest(updateQddrSchema), updateQddr)
