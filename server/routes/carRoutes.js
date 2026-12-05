@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { createCar, submitCapa, verifyCar, getCarsForClause, getCarById, editCar, deleteCar, restoreCar, permanentDeleteCar, getCarRecurringTrends, rateCar } from '../controllers/carController.js'
+import { createCar, listCars, submitCapa, verifyCar, getCarsForClause, getCarById, editCar, deleteCar, restoreCar, permanentDeleteCar, getCarRecurringTrends, rateCar } from '../controllers/carController.js'
 import { suggestClauses } from '../controllers/clauseMatchController.js'
 import { requirePermission } from '../middlewares/roleMiddleware.js'
 import { validateRequest } from '../middlewares/validateRequest.js'
@@ -7,6 +7,7 @@ import { createCarSchema, submitCapaSchema, verifyCarSchema } from '../validatio
 
 const router = Router()
 
+router.get('/car', listCars)
 router.post('/car', requirePermission(['create_car_report', 'create_report']), validateRequest(createCarSchema), createCar)
 router.get('/car/recurring-trends', requirePermission(['view_car_reports', 'reports', 'dcc', 'dashboard']), getCarRecurringTrends)
 router.get('/car/:id', requirePermission(['view_car_reports', 'reports', 'dcc', 'iso']), getCarById)

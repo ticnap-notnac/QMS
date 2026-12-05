@@ -23,6 +23,7 @@ import SettingsNavbar from '@/components/Navbars/SettingsNavbar'
 import AdminNavbar from '@/components/Navbars/AdminNavbar'
 import Toast from '@/components/UI/Toast.jsx'
 import { hasAdminPanelAccess } from '@/utils/roleUtils.js'
+import { request } from '@/lib/api'
 import { supabase } from '@/utils/supabase'
 import { API_BASE_URL } from '@/lib/api'
 import {
@@ -135,18 +136,13 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
         fetchWebhooks().catch(() => []),
         fetchSyncedInventoryRecords().catch(() => []),
         fetchIntegrationLogs(40).catch(() => []),
-        supabase
-          .from('qddr_reports')
-          .select('*')
-          .ilike('status', 'closed')
-          .order('id', { ascending: false })
-          .limit(100)
+        request('/qddr?status=closed&limit=100').catch(() => [])
       ])
       setApiKeys(keysRes)
       setWebhooks(whRes)
       setInventoryItems(invRes)
       setLogs(logsRes)
-      setClosedQddrs(qddrRes?.data || [])
+      setClosedQddrs(Array.isArray(qddrRes) ? qddrRes : [])
     } finally {
       setLoading(false)
     }

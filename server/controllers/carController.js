@@ -1,7 +1,18 @@
 import { getRequestActor } from '../lib/requestUtils.js'
 import { writeAudit } from '../lib/audit.js'
-import { createCarReport, submitCapaReport, verifyCarEffectiveness, fetchCarsForClause, fetchCarReportById } from '../services/carService.js'
+import { createCarReport, submitCapaReport, verifyCarEffectiveness, fetchCarsForClause, fetchCarReportById, listCarReports } from '../services/carService.js'
 import { safeCreateNotificationsForRoles } from '../lib/notificationHelper.js'
+
+export async function listCars(req, res, next) {
+  const actorAuthId = getRequestActor(req)
+  const { status, limit } = req.query || {}
+  try {
+    const data = await listCarReports({ status, limit, actorAuthId })
+    return res.json(data)
+  } catch (err) {
+    next(err)
+  }
+}
 
 export async function createCar(req, res, next) {
   const reportedByAuthId = getRequestActor(req)

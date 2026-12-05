@@ -1,7 +1,7 @@
 // src/components/Dashboard/OccurringIssuesSummary.jsx
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '@/utils/supabase'
+import { request } from '@/lib/api'
 import {
   FileCheck2,
   PackageX,
@@ -48,26 +48,14 @@ export default function OccurringIssuesSummary({ onRefresh, initialCars = null, 
       }
 
       const [carResult, qddrResult] = await Promise.all([
-        supabase
-          .from('car_reports')
-          .select(CAR_SUMMARY_COLUMNS)
-          .not('status', 'ilike', 'closed')
-          .neq('status', 'deleted')
-          .order('created_at', { ascending: false })
-          .limit(100),
-        supabase
-          .from('qddr_reports')
-          .select(QDDR_SUMMARY_COLUMNS)
-          .not('status', 'ilike', 'closed')
-          .neq('status', 'deleted')
-          .order('created_at', { ascending: false })
-          .limit(100)
+        request('/car?status=active&limit=100'),
+        request('/qddr?status=active&limit=100')
       ])
 
-      const carsList = (carResult?.data || [])
+      const carsList = (Array.isArray(carResult) ? carResult : [])
         .filter(c => !['closed', 'deleted'].includes(String(c.status || '').trim().toLowerCase()))
 
-      const qddrsList = (qddrResult?.data || [])
+      const qddrsList = (Array.isArray(qddrResult) ? qddrResult : [])
         .filter(q => !['closed', 'deleted'].includes(String(q.status || '').trim().toLowerCase()))
 
       setActiveCars(carsList)

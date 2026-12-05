@@ -22,6 +22,7 @@ import {
   rateQddrReport
 } from '@/services/qddrService'
 import { supabase } from '@/utils/supabase'
+import { request } from '@/lib/api'
 import { useCARDetails } from './useCARDetails'
 
 const CAR_COLUMNS_NO_EMBEDDING = [
@@ -128,43 +129,13 @@ const reportsMemoryCache = {
 }
 
 async function fetchCarsFromSupabase() {
-  let res = await supabase
-    .from('car_reports')
-    .select(CAR_COLUMNS_NO_EMBEDDING)
-    .neq('status', 'deleted')
-    .order('created_at', { ascending: false })
-    .limit(500)
-
-  if (res.error) {
-    res = await supabase
-      .from('car_reports')
-      .select('*, audit_schedules(id, title, scheduled_date)')
-      .neq('status', 'deleted')
-      .order('created_at', { ascending: false })
-      .limit(500)
-  }
-  if (res.error) throw res.error
-  return res.data || []
+  const data = await request('/car?status=all&limit=500')
+  return Array.isArray(data) ? data : []
 }
 
 async function fetchQddrsFromSupabase() {
-  let res = await supabase
-    .from('qddr_reports')
-    .select(QDDR_COLUMNS_NO_EMBEDDING)
-    .neq('status', 'deleted')
-    .order('created_at', { ascending: false })
-    .limit(500)
-
-  if (res.error) {
-    res = await supabase
-      .from('qddr_reports')
-      .select('*')
-      .neq('status', 'deleted')
-      .order('created_at', { ascending: false })
-      .limit(500)
-  }
-  if (res.error) throw res.error
-  return res.data || []
+  const data = await request('/qddr?status=all&limit=500')
+  return Array.isArray(data) ? data : []
 }
 
 async function fetchRatingsFromSupabase(currentAuthId) {

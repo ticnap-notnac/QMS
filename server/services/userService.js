@@ -4,6 +4,7 @@ import { writeAudit } from '../lib/audit.js'
 import { isAdminRole } from '../utils/roleUtils.js'
 import { invalidateRbacCache } from '../lib/authCache.js'
 import { sendNewUserCredentialsEmail } from './emailService.js'
+import { encryptValue, decryptValue, decryptFields, USER_ENCRYPTED_FIELDS } from '../utils/crypto.js'
 
 /**
  * Fetches all users enriched with role, department, site, and team leader information.
@@ -46,7 +47,7 @@ export async function fetchAllUsers({ actorRoleName, actorSiteId } = {}) {
   const allRows = usersResult.data || []
 
   const data = allRows.map((user) => ({
-    ...user,
+    ...decryptFields(user, USER_ENCRYPTED_FIELDS),
     // SEC-15: Do not leak internal auth_id to non-administrators
     auth_id: isActorAdmin ? user.auth_id : undefined,
     role_name: roleMap.get(String(user.role_id)) || null,
@@ -153,6 +154,8 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
     }
   }
 
+  const encryptedContactNumber = contactNumber ? encryptValue(contactNumber) : null
+
   const adminRes = await supabase.auth.admin.createUser({
     email,
     password,
@@ -161,7 +164,7 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
       first_name: firstName,
       last_name: lastName,
       user_name: userName,
-      contact_number: contactNumber || null,
+      contact_number: encryptedContactNumber,
       role_id: roleId ? Number(roleId) : null,
       department_id: departmentId ? Number(departmentId) : null,
       site_id: siteId ? Number(siteId) : null,
@@ -181,7 +184,7 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
   if (roleId) profileUpdates.role_id = Number(roleId)
   if (departmentId) profileUpdates.department_id = Number(departmentId)
   if (positionId) profileUpdates.position_id = Number(positionId)
-  if (contactNumber) profileUpdates.contact_number = contactNumber
+  if (encryptedContactNumber) profileUpdates.contact_number = encryptedContactNumber
   if (userName) profileUpdates.user_name = userName
 
   if (Object.keys(profileUpdates).length > 0) {
@@ -203,7 +206,7 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
         first_name: firstName,
         last_name: lastName,
         user_name: userName,
-        contact_number: contactNumber || null,
+        contact_number: encryptedContactNumber,
         role_id: roleId ? Number(roleId) : null,
         department_id: departmentId ? Number(departmentId) : null,
         site_id: siteId ? Number(siteId) : null,
@@ -241,7 +244,7 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
 
   return {
     authUser: authData?.user || null,
-    profile: profileData,
+    profile: decryptFields(profileData, USER_ENCRYPTED_FIELDS),
     error: null,
     status: 200,
   }
@@ -316,11 +319,14 @@ export async function updateUserById(id, { firstName, lastName, email, userName,
   if (fetchError) return { profile: null, error: fetchError.message, status: 500 }
   if (!existing) return { profile: null, error: 'User not found.', status: 404 }
 
+  const existingContactPlain = decryptValue(existing.contact_number) || ''
   const updates = {}
   if (firstName !== undefined && firstName !== (existing.first_name || '')) updates.first_name = firstName
   if (lastName !== undefined && lastName !== (existing.last_name || '')) updates.last_name = lastName
   if (userName !== undefined && userName !== (existing.user_name || '')) updates.user_name = userName
-  if (contactNumber !== undefined && contactNumber !== (existing.contact_number || '')) updates.contact_number = contactNumber
+  if (contactNumber !== undefined && contactNumber !== existingContactPlain) {
+    updates.contact_number = contactNumber ? encryptValue(contactNumber) : null
+  }
   if (roleId !== undefined && String(roleId) !== String(existing.role_id)) updates.role_id = roleId || null
   if (departmentId !== undefined && String(departmentId) !== String(existing.department_id)) updates.department_id = departmentId || null
   if (siteId !== undefined && String(siteId) !== String(existing.site_id ?? '')) updates.site_id = siteId || null
@@ -358,18 +364,96 @@ export async function updateUserById(id, { firstName, lastName, email, userName,
     if (authErr) return { profile: null, error: authErr.message, status: 500 }
   }
 
+  const auditUpdates = { ...updates }
+  if (Object.prototype.hasOwnProperty.call(auditUpdates, 'contact_number')) {
+    auditUpdates.contact_number = '[REDACTED]'
+  }
+
   try {
     await writeAudit({
       source: 'users',
       action: 'user_update',
       userAuthId: actorAuthId,
-      details: { id, updates },
+      details: { id, updates: auditUpdates },
     })
   } catch (logErr) {
     console.warn('Failed to record user_update log:', logErr?.message || logErr)
   }
 
-  return { profile: updatedProfile, error: null, status: 200 }
+  return { profile: decryptFields(updatedProfile, USER_ENCRYPTED_FIELDS), error: null, status: 200 }
+}
+
+/**
+ * Fetches the authenticated user's own profile (with contact_number decrypted).
+ */
+export async function fetchMyProfile(authId) {
+  if (!authId) return { data: null, error: 'Missing authentication.', status: 401 }
+
+  const { data, error } = await supabase
+    .from('users')
+    .select(`
+      id,
+      first_name,
+      last_name,
+      user_name,
+      email,
+      contact_number,
+      status,
+      role_id,
+      department_id,
+      position_id,
+      site_id,
+      departments ( id, department_name ),
+      positions ( id, position_name ),
+      roles ( id, role_name ),
+      sites ( id, site_name, site_code )
+    `)
+    .eq('auth_id', authId)
+    .maybeSingle()
+
+  if (error) return { data: null, error: error.message, status: 500 }
+  if (!data) return { data: null, error: null, status: 200 }
+
+  return {
+    data: decryptFields(data, USER_ENCRYPTED_FIELDS),
+    error: null,
+    status: 200,
+  }
+}
+
+/**
+ * Updates the authenticated user's own safe profile fields (encrypting contact_number).
+ */
+export async function updateMyProfile(authId, { first_name, last_name, user_name, contact_number }) {
+  if (!authId) return { data: null, error: 'Missing authentication.', status: 401 }
+
+  const updates = {}
+  if (first_name !== undefined) updates.first_name = String(first_name).trim()
+  if (last_name !== undefined) updates.last_name = String(last_name).trim()
+  if (user_name !== undefined) updates.user_name = String(user_name).trim()
+  if (contact_number !== undefined) {
+    const trimmed = String(contact_number || '').trim()
+    updates.contact_number = trimmed ? encryptValue(trimmed) : null
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return fetchMyProfile(authId)
+  }
+
+  const { data, error } = await supabase
+    .from('users')
+    .update(updates)
+    .eq('auth_id', authId)
+    .select('id, first_name, last_name, user_name, email, contact_number, role_id, department_id, position_id, site_id, status')
+    .maybeSingle()
+
+  if (error) return { data: null, error: error.message, status: 500 }
+
+  return {
+    data: decryptFields(data, USER_ENCRYPTED_FIELDS),
+    error: null,
+    status: 200,
+  }
 }
 
 

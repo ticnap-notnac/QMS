@@ -1,7 +1,18 @@
 import { getRequestActor } from '../lib/requestUtils.js'
 import { writeAudit } from '../lib/audit.js'
-import { createQddrReport, updateQddrReport, rateQddrReport } from '../services/qddrService.js'
+import { createQddrReport, listQddrReports, updateQddrReport, rateQddrReport } from '../services/qddrService.js'
 import { safeCreateNotificationsForRoles } from '../lib/notificationHelper.js'
+
+export async function listQddrs(req, res, next) {
+  const actorAuthId = getRequestActor(req)
+  const { status, limit } = req.query || {}
+  try {
+    const data = await listQddrReports({ status, limit, actorAuthId })
+    return res.json(data)
+  } catch (err) {
+    next(err)
+  }
+}
 
 export async function createQddr(req, res, next) {
   const reportedByAuthId = getRequestActor(req)

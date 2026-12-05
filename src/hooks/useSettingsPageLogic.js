@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/utils/supabase'
 import { insertLog } from '@/services/logService'
+import { fetchMyProfile, updateMyProfile } from '@/services/userService'
 import useDirtyState from './useDirtyState'
 
 export function useSettingsPageLogic({ authUserId, onProfileUpdate } = {}) {
@@ -36,16 +37,9 @@ export function useSettingsPageLogic({ authUserId, onProfileUpdate } = {}) {
 
         if (currentAuthId) {
           setAuthId(currentAuthId)
-          const { data, error } = await supabase
-            .from('users')
-            .select('first_name, last_name, user_name, email, contact_number')
-            .eq('auth_id', currentAuthId)
-            .maybeSingle()
+          const data = await fetchMyProfile()
 
-          if (error) {
-            console.error('Error fetching user profile:', error)
-            setToast({ message: 'We could not load your user credentials. Please refresh the page.', type: 'error' })
-          } else if (data) {
+          if (data) {
             profileState.setSavedData({
               first_name: data.first_name || '',
               last_name: data.last_name || '',
@@ -84,17 +78,12 @@ export function useSettingsPageLogic({ authUserId, onProfileUpdate } = {}) {
         throw new Error('Names cannot contain numbers.')
       }
 
-      const { error: profileError } = await supabase
-        .from('users')
-        .update({
-          first_name: userProfile.first_name,
-          last_name: userProfile.last_name,
-          user_name: userProfile.user_name,
-          contact_number: userProfile.contact_number,
-        })
-        .eq('auth_id', authId)
-
-      if (profileError) throw new Error('We could not update your profile. Please try again.')
+      await updateMyProfile({
+        first_name: userProfile.first_name,
+        last_name: userProfile.last_name,
+        user_name: userProfile.user_name,
+        contact_number: userProfile.contact_number,
+      })
 
       const updatedFullName = `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim()
       await insertLog({
@@ -106,7 +95,6 @@ export function useSettingsPageLogic({ authUserId, onProfileUpdate } = {}) {
           first_name: userProfile.first_name,
           last_name: userProfile.last_name,
           user_name: userProfile.user_name,
-          contact_number: userProfile.contact_number,
           display_name: updatedFullName || null,
         },
       })

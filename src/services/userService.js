@@ -5,6 +5,17 @@ export async function fetchUsers() {
   return request('/users')
 }
 
+export async function fetchMyProfile() {
+  return request('/users/me')
+}
+
+export async function updateMyProfile(payload) {
+  return request('/users/me', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function createUser(payload) {
   return request('/users', {
     method: 'POST',

@@ -114,13 +114,7 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
         carsRes,
         qddrRes
       ] = await Promise.all([
-        supabase
-          .from('car_reports')
-          .select(carSummaryColumns, { count: 'exact' })
-          .not('status', 'ilike', 'closed')
-          .neq('status', 'deleted')
-          .order('created_at', { ascending: false })
-          .limit(100),
+        request('/car?status=active&limit=100'),
         request('/compliance'),
         request('/compliance/trends'),
         request('/dashboard/resolution-trends'),
@@ -139,13 +133,7 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
           .or('status.eq.under_verification,target_verification_date.not.is.null')
           .order('target_verification_date', { ascending: true, nullsFirst: false })
           .limit(5),
-        supabase
-          .from('qddr_reports')
-          .select(qddrSummaryColumns, { count: 'exact' })
-          .not('status', 'ilike', 'closed')
-          .neq('status', 'deleted')
-          .order('created_at', { ascending: false })
-          .limit(100)
+        request('/qddr?status=active&limit=100')
       ])
 
       const stats = statsRes || []
@@ -153,10 +141,10 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
       setTrends(trendDataRes || [])
       setResolutionTrend(resolutionRes || [])
 
-      const carsList = (carRes?.data || []).filter(
+      const carsList = (Array.isArray(carRes) ? carRes : []).filter(
         c => !['closed', 'deleted'].includes(String(c.status || '').trim().toLowerCase())
       )
-      const qddrsList = (qddrRes?.data || []).filter(
+      const qddrsList = (Array.isArray(qddrRes) ? qddrRes : []).filter(
         q => !['closed', 'deleted'].includes(String(q.status || '').trim().toLowerCase())
       )
       setActiveCars(carsList)
@@ -170,9 +158,9 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
       }
 
       setMetrics({
-        openComplaints: carRes.count ?? carsList.length,
+        openComplaints: carsList.length,
         isoCompliance: avgCompliance,
-        defectRate: qddrRes?.count ?? qddrsList.length
+        defectRate: qddrsList.length
       })
 
       // Handle upcoming audit schedules

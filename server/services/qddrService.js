@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase.js'
 import { fetchUserRoleAndPermissions, resolveEffectivePermissions } from '../middlewares/roleMiddleware.js'
 import logger from '../utils/logger.js'
 import { sendQddrClosedEmail } from './emailService.js'
+import { encryptFields, decryptFields, decryptRows, QDDR_ENCRYPTED_FIELDS } from '../utils/crypto.js'
 
 function isAdminRole(roleName) {
   const norm = String(roleName || '').trim().toLowerCase()
@@ -150,6 +151,64 @@ async function upsertCleanProductFromQddrDescription(rawDesc) {
  * @param {string} params.reportedByAuthId - The auth ID of the user creating the report.
  * @returns {Promise<{data: Object}>} The created QDDR report data.
  */
+/**
+ * Lists QDDR reports (with encrypted narrative fields decrypted) for the frontend.
+ * Supports status: 'all' (non-deleted), 'active' (non-closed & non-deleted), 'closed', or 'deleted'.
+ */
+export async function listQddrReports({ status = 'all', limit = 500, actorAuthId = null } = {}) {
+  let callerSiteId = null
+  if (actorAuthId) {
+    const caller = await getCallerQddrProfile(actorAuthId)
+    if (caller && !isAdminRole(caller.role_name) && caller.site_id) {
+      callerSiteId = caller.site_id
+    }
+  }
+
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 500, 1), 1000)
+  const normalizedStatus = String(status || 'all').trim().toLowerCase()
+
+  const buildQuery = (selectClause) => {
+    let q = supabase.from('qddr_reports').select(selectClause)
+    if (normalizedStatus === 'closed') {
+      q = q.ilike('status', 'closed')
+    } else if (normalizedStatus === 'deleted') {
+      q = q.eq('status', 'deleted')
+    } else if (normalizedStatus === 'active') {
+      q = q.neq('status', 'deleted').not('status', 'ilike', 'closed')
+    } else {
+      q = q.neq('status', 'deleted')
+    }
+    if (callerSiteId) {
+      q = q.or(`site_id.eq.${callerSiteId},site_id.is.null`)
+    }
+    const orderCol = normalizedStatus === 'deleted' ? 'updated_at' : 'created_at'
+    return q.order(orderCol, { ascending: false }).limit(safeLimit)
+  }
+
+  const selectNoEmbedding = [
+    'id', 'reference_no', 'location', 'date', 'time', 'trucker_broker',
+    'plate_number', 'container_number', 'po_reference', 'drwb_number',
+    'brand_supplier', 'material_description', 'material_code',
+    'batch_code_su_number', 'evidence_urls', 'holes_punctures',
+    'deformed_torn', 'open_carton', 'crushed_dented', 'wet_leaked',
+    'stain_graffiti', 'bulging', 'improper_stretch_wrapping',
+    'wrong_no_batchcode', 'opened_seal', 'no_label_broken_label',
+    'short_pack', 'excess_shipment', 'documentation_error',
+    'picking_discrepancy', 'others', 'qty', 'reason_of_discrepancy',
+    'corrective_action', 'preventive_action', 'reported_by', 'approved_by',
+    'noted_by', 'leader', 'status', 'created_at', 'updated_at', 'site_id',
+    'trend_cluster_id', 'average_rating', 'ratings_count'
+  ].join(', ')
+
+  let res = await buildQuery(selectNoEmbedding)
+  if (res.error) {
+    res = await buildQuery('*')
+  }
+  if (res.error) throw res.error
+
+  return decryptRows(res.data || [], QDDR_ENCRYPTED_FIELDS)
+}
+
 export async function createQddrReport({ body, reportedByAuthId }) {
   const {
     location,
@@ -294,13 +353,14 @@ export async function createQddrReport({ body, reportedByAuthId }) {
       site_id: reporter.site_id || null
     }
 
-    let res = await supabase.from('qddr_reports').insert(payload).select('*').maybeSingle()
+    const encryptedPayload = encryptFields(payload, QDDR_ENCRYPTED_FIELDS)
+    let res = await supabase.from('qddr_reports').insert(encryptedPayload).select('*').maybeSingle()
     if (res.error && /evidence_urls/i.test(res.error.message || '')) {
-      const { evidence_urls: _eu, ...fallbackPayload } = payload
+      const { evidence_urls: _eu, ...fallbackPayload } = encryptedPayload
       res = await supabase.from('qddr_reports').insert(fallbackPayload).select('*').maybeSingle()
     }
     if (!res.error) {
-      data = res.data
+      data = decryptFields(res.data, QDDR_ENCRYPTED_FIELDS)
       error = null
       break
     }
@@ -461,9 +521,10 @@ export async function updateQddrReport({ id, body, actorAuthId }) {
   if (leader !== undefined) updates.leader = leaderId
   if (status !== undefined) updates.status = status
 
-  const { data, error } = await supabase
+  const encryptedUpdates = encryptFields(updates, QDDR_ENCRYPTED_FIELDS)
+  const { data: rawData, error } = await supabase
     .from('qddr_reports')
-    .update(updates)
+    .update(encryptedUpdates)
     .eq('id', id)
     .select('*')
     .maybeSingle()
@@ -473,6 +534,8 @@ export async function updateQddrReport({ id, body, actorAuthId }) {
     customErr.status = 500
     throw customErr
   }
+
+  const data = decryptFields(rawData, QDDR_ENCRYPTED_FIELDS)
 
   if (requestedStatus === 'closed' && currentStatus !== 'closed' && data) {
     notifyInventoryManagersOnQddrClosed(data).catch((notifyErr) => {
@@ -763,15 +826,16 @@ export async function editQddrReport({ id, body = {}, actorAuthId }) {
 
   let data = null
   if (Object.keys(payload).length > 0) {
+    const encryptedPayload = encryptFields(payload, QDDR_ENCRYPTED_FIELDS)
     let { data: updated, error } = await supabase
       .from('qddr_reports')
-      .update(payload)
+      .update(encryptedPayload)
       .eq('id', id)
       .select('*')
       .maybeSingle()
 
     if (error && /evidence_urls/i.test(error.message || '')) {
-      const { evidence_urls: _eu, ...fallbackPayload } = payload
+      const { evidence_urls: _eu, ...fallbackPayload } = encryptedPayload
       const retry = await supabase
         .from('qddr_reports')
         .update(fallbackPayload)
@@ -783,14 +847,14 @@ export async function editQddrReport({ id, body = {}, actorAuthId }) {
     }
 
     if (error) throw error
-    data = updated
+    data = decryptFields(updated, QDDR_ENCRYPTED_FIELDS)
   } else {
     const { data: current } = await supabase
       .from('qddr_reports')
       .select('*')
       .eq('id', id)
       .maybeSingle()
-    data = current
+    data = decryptFields(current, QDDR_ENCRYPTED_FIELDS)
   }
 
   try {

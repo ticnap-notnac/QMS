@@ -1,10 +1,12 @@
 import { Router } from 'express'
-import { createUser, createUsersBulk, deleteUser, getUsers, updateUser, updateUserStatus } from '../controllers/userController.js'
+import { createUser, createUsersBulk, deleteUser, getMyProfile, getUsers, updateOwnProfile, updateUser, updateUserStatus } from '../controllers/userController.js'
 import { requirePermission, requireRoles } from '../middlewares/roleMiddleware.js'
 import { validateRequest } from '../middlewares/validateRequest.js'
 import { createUserSchema, createUsersBulkSchema, updateUserSchema, updateUserStatusSchema } from '../validations/userValidation.js'
 const router = Router()
 
+router.get('/me', getMyProfile)
+router.put('/me', updateOwnProfile)
 router.get('/', getUsers)
 router.post('/bulk', requirePermission(['manage_users', 'admin_panel']), validateRequest(createUsersBulkSchema), createUsersBulk)
 router.post('/', requirePermission(['manage_users', 'admin_panel']), validateRequest(createUserSchema), createUser)

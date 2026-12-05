@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase.js'
 import { CAR_STATUS } from '../../shared/constants.js'
 import { safeCreateNotificationsForRolesAndDepartment } from '../lib/notificationHelper.js'
 import { writeAudit } from '../lib/audit.js'
+import { encryptFields, decryptFields, decryptRows, CAR_ENCRYPTED_FIELDS } from '../utils/crypto.js'
 
 function normalizeText(value) {
   return String(value || '').trim()
@@ -286,9 +287,10 @@ export async function createCarReport({ body, reportedByAuthId }) {
       site_id: creatorObj?.site_id || null
     }
 
-    const res = await supabase.from('car_reports').insert(payload).select('*').maybeSingle()
+    const encryptedPayload = encryptFields(payload, CAR_ENCRYPTED_FIELDS)
+    const res = await supabase.from('car_reports').insert(encryptedPayload).select('*').maybeSingle()
     if (!res.error) {
-      data = res.data
+      data = decryptFields(res.data, CAR_ENCRYPTED_FIELDS)
       error = null
       break
     }
@@ -362,21 +364,24 @@ export async function submitCapaReport({ carId, rootCauseAnalysis, correctiveAct
     throw err
   }
 
-  const { data, error } = await supabase
+  const capaUpdatePayload = encryptFields({
+    root_cause_analysis: rootCauseAnalysis,
+    corrective_action: correctiveAction,
+    preventive_action: preventiveAction,
+    target_verification_date: targetVerificationDate || null,
+    capa_submitted_at: new Date().toISOString(),
+    status: CAR_STATUS.UNDER_VERIFICATION
+  }, CAR_ENCRYPTED_FIELDS)
+
+  const { data: rawData, error } = await supabase
     .from('car_reports')
-    .update({
-      root_cause_analysis: rootCauseAnalysis,
-      corrective_action: correctiveAction,
-      preventive_action: preventiveAction,
-      target_verification_date: targetVerificationDate || null,
-      capa_submitted_at: new Date().toISOString(),
-      status: CAR_STATUS.UNDER_VERIFICATION
-    })
+    .update(capaUpdatePayload)
     .eq('id', carId)
     .select('*')
     .maybeSingle()
 
   if (error) throw error
+  const data = decryptFields(rawData, CAR_ENCRYPTED_FIELDS)
 
   try {
     const departmentId = await resolveDepartmentIdByName([
@@ -474,20 +479,23 @@ export async function verifyCarEffectiveness({ carId, outcome, notes, verificati
 
   const status = outcome === 'effective' ? CAR_STATUS.CLOSED : CAR_STATUS.OPEN
 
-  const { data, error } = await supabase
+  const verifyUpdatePayload = encryptFields({
+    verification_notes: notes,
+    verification_date: new Date().toISOString(),
+    verified_by: actorAuthId,
+    verification_rating: verificationRating ? String(verificationRating).trim() : null,
+    status: status
+  }, CAR_ENCRYPTED_FIELDS)
+
+  const { data: rawData, error } = await supabase
     .from('car_reports')
-    .update({
-      verification_notes: notes,
-      verification_date: new Date().toISOString(),
-      verified_by: actorAuthId,
-      verification_rating: verificationRating ? String(verificationRating).trim() : null,
-      status: status
-    })
+    .update(verifyUpdatePayload)
     .eq('id', carId)
     .select('*')
     .maybeSingle()
 
   if (error) throw error
+  const data = decryptFields(rawData, CAR_ENCRYPTED_FIELDS)
 
   if (status === CAR_STATUS.CLOSED && data) {
     const initialStarRating = parseStarRatingValue(verificationRating)
@@ -558,6 +566,67 @@ export async function fetchCarsForClause(clauseId, actorAuthId = null) {
       if (callerSiteId && car.site_id && String(car.site_id) !== String(callerSiteId)) return false
       return true
     })
+    .map(car => decryptFields(car, CAR_ENCRYPTED_FIELDS))
+}
+
+/**
+ * Lists CAR reports (with encrypted narrative fields decrypted) for the frontend.
+ * Supports filtering by status: 'all' (non-deleted), 'active' (open/non-closed/non-deleted),
+ * 'closed', or 'deleted'. Enforces site scoping for non-administrators.
+ */
+export async function listCarReports({ status = 'all', limit = 500, actorAuthId = null } = {}) {
+  let callerSiteId = null
+  if (actorAuthId) {
+    const profile = await getUserProfileByAuthId(actorAuthId)
+    if (profile && !isAdminRole(profile.role_name) && profile.site_id) {
+      callerSiteId = profile.site_id
+    }
+  }
+
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 500, 1), 1000)
+  const normalizedStatus = String(status || 'all').trim().toLowerCase()
+
+  const buildQuery = (selectClause) => {
+    let q = supabase.from('car_reports').select(selectClause)
+    if (normalizedStatus === 'closed') {
+      q = q.eq('status', 'closed')
+    } else if (normalizedStatus === 'deleted') {
+      q = q.eq('status', 'deleted')
+    } else if (normalizedStatus === 'active') {
+      q = q.neq('status', 'deleted').not('status', 'ilike', 'closed')
+    } else {
+      q = q.neq('status', 'deleted')
+    }
+    if (callerSiteId) {
+      q = q.or(`site_id.eq.${callerSiteId},site_id.is.null`)
+    }
+    const orderCol = normalizedStatus === 'deleted' ? 'updated_at' : 'created_at'
+    return q.order(orderCol, { ascending: false }).limit(safeLimit)
+  }
+
+  const selectNoEmbedding = [
+    'id', 'reference_no', 'requesting_department', 'responsible_department',
+    'requestor', 'recipient', 'date', 'reason_reissue', 'no_reply',
+    're_corrective_action', 'type_of_nonconformance', 'others',
+    'product_material_name', 'model_type', 'control_no', 'affected_quantity',
+    'details_of_nonconformance', 'request_date', 'prepared_by_audited_by',
+    'acknowledged_by', 'acknowledged_by_name', 'acknowledged_by_position',
+    'status', 'created_at', 'updated_at', 'root_cause_analysis',
+    'corrective_action', 'preventive_action', 'capa_submitted_at',
+    'verification_notes', 'verification_date', 'verified_by',
+    'audit_schedule_id', 'audit_result_id', 'resolution_time', 'site_id',
+    'verification_rating', 'target_verification_date', 'trend_cluster_id',
+    'average_rating', 'ratings_count',
+    'audit_schedules(id, title, scheduled_date)'
+  ].join(', ')
+
+  let res = await buildQuery(selectNoEmbedding)
+  if (res.error) {
+    res = await buildQuery('*, audit_schedules(id, title, scheduled_date)')
+  }
+  if (res.error) throw res.error
+
+  return decryptRows(res.data || [], CAR_ENCRYPTED_FIELDS)
 }
 
 /**
@@ -586,7 +655,7 @@ export async function fetchCarReportById(carId, actorAuthId = null) {
     }
   }
 
-  return data
+  return decryptFields(data, CAR_ENCRYPTED_FIELDS)
 }
 
 /**
@@ -854,15 +923,16 @@ export async function updateCarReport({ carId, body = {}, actorAuthId }) {
 
   let data = null
   if (Object.keys(payload).length > 0) {
+    const encryptedPayload = encryptFields(payload, CAR_ENCRYPTED_FIELDS)
     const { data: updated, error } = await supabase
       .from('car_reports')
-      .update(payload)
+      .update(encryptedPayload)
       .eq('id', carId)
       .select('*')
       .maybeSingle()
 
     if (error) throw error
-    data = updated
+    data = decryptFields(updated, CAR_ENCRYPTED_FIELDS)
   } else {
     data = await fetchCarReportById(carId)
   }

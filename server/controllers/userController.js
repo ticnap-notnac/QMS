@@ -3,6 +3,8 @@ import logger from '../utils/logger.js'
 import { sendNewUserCredentialsEmail } from '../services/emailService.js'
 import {
   fetchAllUsers,
+  fetchMyProfile,
+  updateMyProfile,
   createUserWithAuth,
   createUsersBulk as createUsersBulkService,
   deleteUserById,
@@ -27,6 +29,37 @@ async function isTargetRoleAdmin(roleId, positionId) {
 
   const { data: role } = await supabase.from('roles').select('role_name').eq('id', resolvedRoleId).maybeSingle()
   return isAdminOrSuperAdminRole(role?.role_name)
+}
+
+export async function getMyProfile(req, res) {
+  const authId = req.user?.id
+  if (!authId) return res.status(401).json({ error: 'Authentication required.' })
+
+  const { data, error, status } = await fetchMyProfile(authId)
+  if (error) return res.status(status || 500).json({ error })
+  return res.json(data)
+}
+
+export async function updateOwnProfile(req, res) {
+  const authId = req.user?.id
+  if (!authId) return res.status(401).json({ error: 'Authentication required.' })
+
+  const { first_name, last_name, user_name, contact_number } = req.body || {}
+  if (
+    (first_name && /\d/.test(first_name)) ||
+    (last_name && /\d/.test(last_name))
+  ) {
+    return res.status(400).json({ error: 'Names cannot contain numbers.' })
+  }
+
+  const { data, error, status } = await updateMyProfile(authId, {
+    first_name,
+    last_name,
+    user_name,
+    contact_number,
+  })
+  if (error) return res.status(status || 500).json({ error })
+  return res.json(data)
 }
 
 export async function getUsers(req, res) {

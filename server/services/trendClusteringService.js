@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase.js'
 import { extractKeywords, extractKeywordsWithLLM, jaccardSimilarity } from '../utils/cbr.js'
+import { decryptFields, decryptRows, CAR_ENCRYPTED_FIELDS, QDDR_ENCRYPTED_FIELDS } from '../utils/crypto.js'
 
 /**
  * Clusters an incoming CAR report against past CAR reports from the last 30 days.
@@ -11,13 +12,14 @@ export async function analyzeAndClusterCarReportInBackground(carId) {
     const geminiApiKey = process.env.GEMINI_API_KEY
 
     // 1. Fetch CAR report
-    const { data: newReport, error: fetchErr } = await supabase
+    const { data: rawReport, error: fetchErr } = await supabase
       .from('car_reports')
       .select('id, reference_no, details_of_nonconformance, responsible_department, requesting_department, site_id, trend_cluster_id')
       .eq('id', carId)
       .maybeSingle()
 
-    if (fetchErr || !newReport) return
+    if (fetchErr || !rawReport) return
+    const newReport = decryptFields(rawReport, CAR_ENCRYPTED_FIELDS)
     if (newReport.trend_cluster_id) return // already clustered
     const description = String(newReport.details_of_nonconformance || '').trim()
     if (!description) return
@@ -36,8 +38,9 @@ export async function analyzeAndClusterCarReportInBackground(carId) {
     if (newReport.site_id) query = query.eq('site_id', newReport.site_id)
     else query = query.is('site_id', null)
 
-    const { data: candidates, error: candidateErr } = await query
-    if (candidateErr || !candidates || candidates.length === 0) return
+    const { data: rawCandidates, error: candidateErr } = await query
+    if (candidateErr || !rawCandidates || rawCandidates.length === 0) return
+    const candidates = decryptRows(rawCandidates, CAR_ENCRYPTED_FIELDS)
 
     // 3. Semantic similarity calculation
     const newKeywords = await extractKeywordsWithLLM(description, geminiApiKey)
@@ -110,13 +113,14 @@ export async function analyzeAndClusterQddrReportInBackground(qddrId) {
     const geminiApiKey = process.env.GEMINI_API_KEY
 
     // 1. Fetch QDDR report
-    const { data: newReport, error: fetchErr } = await supabase
+    const { data: rawReport, error: fetchErr } = await supabase
       .from('qddr_reports')
       .select('id, reference_no, reason_of_discrepancy, material_description, brand_supplier, site_id, trend_cluster_id')
       .eq('id', qddrId)
       .maybeSingle()
 
-    if (fetchErr || !newReport) return
+    if (fetchErr || !rawReport) return
+    const newReport = decryptFields(rawReport, QDDR_ENCRYPTED_FIELDS)
     if (newReport.trend_cluster_id) return // already clustered
     const discrepancy = String(newReport.reason_of_discrepancy || '').trim()
     if (!discrepancy) return
@@ -135,8 +139,9 @@ export async function analyzeAndClusterQddrReportInBackground(qddrId) {
     if (newReport.site_id) query = query.eq('site_id', newReport.site_id)
     else query = query.is('site_id', null)
 
-    const { data: candidates, error: candidateErr } = await query
-    if (candidateErr || !candidates || candidates.length === 0) return
+    const { data: rawCandidates, error: candidateErr } = await query
+    if (candidateErr || !rawCandidates || rawCandidates.length === 0) return
+    const candidates = decryptRows(rawCandidates, QDDR_ENCRYPTED_FIELDS)
 
     // 3. Calculate keyword & text similarity
     const newKeywords = await extractKeywordsWithLLM(
@@ -254,8 +259,8 @@ export async function fetchRecurringTrends({ type = 'all', days = 14, siteId = n
       .in('trend_cluster_id', clusterIds)
   ])
 
-  const cars = carsRes.data || []
-  const qddrs = qddrsRes.data || []
+  const cars = decryptRows(carsRes.data || [], CAR_ENCRYPTED_FIELDS)
+  const qddrs = decryptRows(qddrsRes.data || [], QDDR_ENCRYPTED_FIELDS)
 
   const result = []
 

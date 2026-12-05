@@ -1,4 +1,5 @@
 import { supabase } from '@/utils/supabase'
+import { request } from '@/lib/api'
 
 export async function fetchActiveStandards() {
   const { data, error } = await supabase
@@ -73,17 +74,12 @@ export async function fetchClausesByGroupIds(groupIds) {
 
 export async function fetchCarReports() {
   const [
-    { data, error },
+    carsData,
     { data: usersData },
     { data: ratingsData },
     { data: authSessionData }
   ] = await Promise.all([
-    supabase
-      .from('car_reports')
-      .select('*, audit_schedules(id, title, scheduled_date)')
-      .eq('status', 'closed')
-      .order('created_at', { ascending: false })
-      .limit(500),
+    request('/car?status=closed&limit=500'),
     supabase
       .from('users')
       .select('id, auth_id, user_name, first_name, last_name'),
@@ -93,7 +89,7 @@ export async function fetchCarReports() {
       .eq('report_type', 'CAR'),
     supabase.auth.getSession()
   ])
-  if (error) throw error
+  const data = Array.isArray(carsData) ? carsData : []
 
   const currentAuthId = authSessionData?.session?.user?.id || ''
 
@@ -141,17 +137,12 @@ export async function fetchCarReports() {
 
 export async function fetchQddrReports() {
   const [
-    { data, error },
+    qddrsData,
     { data: usersData },
     { data: ratingsData },
     { data: authSessionData }
   ] = await Promise.all([
-    supabase
-      .from('qddr_reports')
-      .select('*')
-      .eq('status', 'closed')
-      .order('created_at', { ascending: false })
-      .limit(500),
+    request('/qddr?status=closed&limit=500'),
     supabase
       .from('users')
       .select('id, user_name, first_name, last_name'),
@@ -161,7 +152,7 @@ export async function fetchQddrReports() {
       .eq('report_type', 'QDDR'),
     supabase.auth.getSession()
   ])
-  if (error) throw error
+  const data = Array.isArray(qddrsData) ? qddrsData : []
 
   const currentAuthId = authSessionData?.session?.user?.id || ''
 
@@ -245,27 +236,19 @@ export async function fetchAuditorsForAuditMapping() {
 
 export async function fetchDeletedReports() {
   const [
-    { data: deletedCars, error: carErr },
-    { data: deletedQddrs, error: qddrErr },
+    deletedCarsRes,
+    deletedQddrsRes,
     { data: usersData }
   ] = await Promise.all([
-    supabase
-      .from('car_reports')
-      .select('*, audit_schedules(id, title, scheduled_date)')
-      .eq('status', 'deleted')
-      .order('updated_at', { ascending: false }),
-    supabase
-      .from('qddr_reports')
-      .select('*')
-      .eq('status', 'deleted')
-      .order('updated_at', { ascending: false }),
+    request('/car?status=deleted&limit=500'),
+    request('/qddr?status=deleted&limit=500'),
     supabase
       .from('users')
       .select('id, auth_id, user_name, first_name, last_name')
   ])
 
-  if (carErr) throw carErr
-  if (qddrErr) throw qddrErr
+  const deletedCars = Array.isArray(deletedCarsRes) ? deletedCarsRes : []
+  const deletedQddrs = Array.isArray(deletedQddrsRes) ? deletedQddrsRes : []
 
   const userMap = new Map(
     (usersData || []).map((u) => [

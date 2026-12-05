@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import { decryptFields, decryptRows, QDDR_ENCRYPTED_FIELDS } from '../utils/crypto.js'
 import { supabase } from '../lib/supabase.js'
 import { ensureIntegrationSchema } from '../lib/ensureIntegrationSchema.js'
 import { hashApiKey } from '../middlewares/apiKeyMiddleware.js'
@@ -666,7 +667,7 @@ export async function getClosedQddrsForExternalApi({ onlyUnsynced = false, limit
   const { data, error } = await query
   if (error) throw error
 
-  const sanitizedList = (data || []).map(buildSanitizedClosedQddrPayload)
+  const sanitizedList = decryptRows(data || [], QDDR_ENCRYPTED_FIELDS).map(buildSanitizedClosedQddrPayload)
 
   if (keyPrefix) {
     await logIntegrationEvent({
@@ -702,7 +703,7 @@ export async function acknowledgeClosedQddrStockDeduction({ idOrRef, keyPrefix =
     throw err
   }
 
-  const { data: updated, error: updateErr } = await supabase
+  const { data: updatedRaw, error: updateErr } = await supabase
     .from('qddr_reports')
     .update({
       inventory_sync_status: 'acknowledged',
@@ -713,6 +714,7 @@ export async function acknowledgeClosedQddrStockDeduction({ idOrRef, keyPrefix =
     .maybeSingle()
 
   if (updateErr) throw updateErr
+  const updated = decryptFields(updatedRaw, QDDR_ENCRYPTED_FIELDS)
 
   await logIntegrationEvent({
     direction: 'inbound',

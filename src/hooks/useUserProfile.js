@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/utils/supabase';
+import { fetchMyProfile } from '@/services/userService';
 
 export const useUserProfile = (authUserId) => {
   const [userProfile, setUserProfile] = useState(null);
@@ -23,29 +24,7 @@ export const useUserProfile = (authUserId) => {
 
         if (!currentAuthId) return;
 
-        const { data, error: userError } = await supabase
-          .from('users')
-          .select(`
-            id,
-            first_name,
-            last_name,
-            user_name,
-            email,
-            contact_number,
-            status,
-            role_id,
-            department_id,
-            position_id,
-            site_id,
-            departments ( id, department_name ),
-            positions ( id, position_name ),
-            roles ( id, role_name ),
-            sites ( id, site_name, site_code )
-          `)
-          .eq('auth_id', currentAuthId)
-          .maybeSingle();
-
-        if (userError) throw userError;
+        const data = await fetchMyProfile();
 
         let deptName = data?.departments?.department_name || null;
         if (!deptName && data?.department_id) {
