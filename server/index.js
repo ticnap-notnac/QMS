@@ -96,7 +96,14 @@ app.use('/api', authMiddleware, issueTypeRoutes)
 app.use('/api', authMiddleware, positionRoutes)
 // Client-side error reporting — must be before authMiddleware so unauthenticated
 // browsers (e.g. on a failed login) can still POST errors without a 401
-app.post('/api/logs/client-error', logClientError)
+const clientErrorLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { error: 'Too many error reports from this IP, please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+app.post('/api/logs/client-error', clientErrorLimiter, logClientError)
 
 app.use('/api/logs', authMiddleware, logRoutes)
 if (process.env.NODE_ENV !== 'production') {
