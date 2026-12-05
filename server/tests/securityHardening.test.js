@@ -1,6 +1,16 @@
 import { describe, it, expect, vi } from 'vitest'
 import request from 'supertest'
 
+vi.mock('../lib/supabase.js', () => ({
+  hasServiceRole: false,
+  supabase: {
+    auth: {
+      getUser: vi.fn(),
+    },
+    from: vi.fn(),
+  },
+}))
+
 vi.mock('../controllers/logController.js', async (importOriginal) => {
   const actual = await importOriginal()
   return {
