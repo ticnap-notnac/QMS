@@ -2137,6 +2137,8 @@ export default function DCCFolderContent({
         onClose={() => setViewDetailsDoc(null)}
         document={viewDetailsDoc}
         onDownloadPDF={handleDownloadPDF}
+        userRole={userRole}
+        userPermissions={userPermissions}
       />
 
       {/* Lightbox Modal */}

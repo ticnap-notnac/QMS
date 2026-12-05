@@ -677,7 +677,13 @@ export default function QDDRDetailsModal({
                 myRating={localMyRating}
                 averageRating={localAvgRating}
                 ratingsCount={localRatingsCount}
-                onRate={handleModalRateQddr}
+                onRate={
+                  (isAdminRole(userRole) || (Array.isArray(userPermissions?.rights)
+                    ? userPermissions.rights.includes('rate_reports')
+                    : ['qa officer', 'team leader'].includes(String(userRole || '').trim().toLowerCase())))
+                    ? handleModalRateQddr
+                    : null
+                }
                 variant="detailed"
               />
             </div>

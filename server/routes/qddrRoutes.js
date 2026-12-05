@@ -10,7 +10,7 @@ router.get('/qddr', requirePermission(['view_qddr_reports', 'reports', 'dcc', 'd
 router.post('/qddr', requirePermission(['create_qddr_report', 'create_report']), validateRequest(createQddrSchema), createQddr)
 router.get('/qddr/recurring-trends', requirePermission(['view_qddr_reports', 'reports', 'dcc', 'dashboard']), getQddrRecurringTrends)
 router.put('/qddr/:id', requirePermission(['accept_decline_report', 'create_qddr_report', 'create_report', 'edit_delete_report']), validateRequest(updateQddrSchema), updateQddr)
-router.post('/qddr/:id/rate', requirePermission(['view_qddr_reports', 'reports', 'dcc']), rateQddr)
+router.post('/qddr/:id/rate', requirePermission('rate_reports'), rateQddr)
 router.post('/qddr/:id/restore', requirePermission('edit_delete_report'), restoreQddr)
 router.delete('/qddr/:id/permanent', requirePermission('edit_delete_report'), permanentDeleteQddr)
 

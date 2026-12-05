@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { X, FileText, Download, CheckCircle, AlertTriangle, Clock, Star, MapPin, Tag, User, Calendar, Building } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
+import { isAdminRole } from '@/utils/roleUtils.js'
 import { rateCarReport } from '@/services/carService'
 import { rateQddrReport } from '@/services/qddrService'
 import StarRatingAction from '../UI/StarRatingAction.jsx'
@@ -24,7 +25,7 @@ const QDDR_CHECKBOX_FIELDS = [
   { key: 'picking_discrepancy', label: 'Picking Discrepancy' }
 ]
 
-export default function DCCReportDetailsModal({ isOpen, onClose, document, onDownloadPDF }) {
+export default function DCCReportDetailsModal({ isOpen, onClose, document, onDownloadPDF, userRole, userPermissions }) {
   const { user: authUser } = useAuth()
   const [lightboxIndex, setLightboxIndex] = useState(null)
   const [localMyRating, setLocalMyRating] = useState(null)
@@ -677,7 +678,13 @@ export default function DCCReportDetailsModal({ isOpen, onClose, document, onDow
                 myRating={localMyRating}
                 averageRating={localAvgRating}
                 ratingsCount={localRatingsCount}
-                onRate={handleDccRate}
+                onRate={
+                  (isAdminRole(userRole) || (Array.isArray(userPermissions?.rights)
+                    ? userPermissions.rights.includes('rate_reports')
+                    : ['qa officer', 'team leader'].includes(String(userRole || '').trim().toLowerCase())))
+                    ? handleDccRate
+                    : null
+                }
                 variant="detailed"
               />
             </div>

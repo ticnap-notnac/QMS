@@ -67,6 +67,10 @@ export default function ReportsPage({
     ? rights.includes('edit_delete_report')
     : (isAdminRole(userRole) || normalizedRole === 'auditor')
 
+  const canRateReports = isAdminRole(userRole) || (hasExplicitRights
+    ? rights.includes('rate_reports')
+    : ['qa officer', 'team leader'].includes(normalizedRole))
+
   const availableTabs = [
     ...(canAccessCar ? ['car'] : []),
     ...(canAccessQddr ? ['qddr'] : []),
@@ -584,7 +588,7 @@ export default function ReportsPage({
                 canEdit={canEditDeleteReports}
                 onEditCar={logic.openEditCarModal}
                 onDeleteCar={handleDeleteCar}
-                onRateCar={logic.handleRateCar}
+                onRateCar={canRateReports ? logic.handleRateCar : null}
                 viewMode={carViewMode}
                 newlySubmittedId={logic.newlySubmittedReport?.type === 'car' ? logic.newlySubmittedReport?.id : null}
               />
@@ -597,7 +601,7 @@ export default function ReportsPage({
                 canEdit={canEditDeleteReports}
                 onEditQddr={logic.openEditQddrModal}
                 onDeleteQddr={handleDeleteQddr}
-                onRateQddr={logic.handleRateQddr}
+                onRateQddr={canRateReports ? logic.handleRateQddr : null}
                 viewMode={qddrViewMode}
                 newlySubmittedId={logic.newlySubmittedReport?.type === 'qddr' ? logic.newlySubmittedReport?.id : null}
               />
@@ -614,8 +618,8 @@ export default function ReportsPage({
                 onEditQddr={logic.openEditQddrModal}
                 onDeleteCar={handleDeleteCar}
                 onDeleteQddr={handleDeleteQddr}
-                onRateCar={logic.handleRateCar}
-                onRateQddr={logic.handleRateQddr}
+                onRateCar={canRateReports ? logic.handleRateCar : null}
+                onRateQddr={canRateReports ? logic.handleRateQddr : null}
                 viewMode={myReportsViewMode}
                 newlySubmittedReport={logic.newlySubmittedReport}
               />

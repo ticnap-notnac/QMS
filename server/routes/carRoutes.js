@@ -14,7 +14,7 @@ router.get('/car/:id', requirePermission(['view_car_reports', 'reports', 'dcc', 
 router.post('/car/suggest-clauses', requirePermission(['create_car_report', 'create_report', 'reports']), suggestClauses)
 router.put('/car/:id/capa', requirePermission('submit_capa'), validateRequest(submitCapaSchema), submitCapa)
 router.put('/car/:id/verify', requirePermission('verify_car'), validateRequest(verifyCarSchema), verifyCar)
-router.post('/car/:id/rate', requirePermission(['view_car_reports', 'reports', 'dcc']), rateCar)
+router.post('/car/:id/rate', requirePermission('rate_reports'), rateCar)
 router.post('/car/:id/restore', requirePermission('edit_delete_report'), restoreCar)
 router.delete('/car/:id/permanent', requirePermission('edit_delete_report'), permanentDeleteCar)
 router.get('/car/clause/:clauseId/cars', requirePermission(['view_car_reports', 'reports', 'dcc', 'iso']), getCarsForClause)

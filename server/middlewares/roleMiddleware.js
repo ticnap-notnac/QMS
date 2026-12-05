@@ -72,7 +72,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
       'view_car_reports', 'view_qddr_reports', 'view_audit_schedules', 'view_audit_reports',
       'accept_decline_report', 'assign_report',
       'create_car_report', 'create_qddr_report', 'create_report',
-      'edit_delete_report', 'submit_capa', 'verify_car',
+      'edit_delete_report', 'submit_capa', 'verify_car', 'rate_reports',
       'manage_iso', 'manage_users', 'manage_roles', 'manage_categories',
       'manage_audit_schedules', 'view_logs'
     ],
@@ -91,7 +91,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
       'view_car_reports', 'view_qddr_reports', 'view_audit_schedules', 'view_audit_reports',
       'accept_decline_report', 'assign_report',
       'create_car_report', 'create_qddr_report', 'create_report',
-      'edit_delete_report', 'submit_capa', 'verify_car',
+      'edit_delete_report', 'submit_capa', 'verify_car', 'rate_reports',
       'manage_iso', 'manage_audit_schedules', 'view_logs'
     ],
   },
@@ -100,7 +100,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
     rights: [
       'view_car_reports', 'view_qddr_reports', 'view_audit_schedules', 'view_audit_reports',
       'create_car_report', 'create_qddr_report', 'create_report',
-      'accept_decline_report', 'assign_report'
+      'accept_decline_report', 'assign_report', 'rate_reports'
     ],
   },
   'warehouse supervisor': {

@@ -88,6 +88,9 @@ export default function CARDetailsModal({
   const hasExplicitRights = Array.isArray(userPermissions?.rights)
   const rights = hasExplicitRights ? userPermissions.rights : []
   const normalizedRole = normalize(userRole)
+  const canRateReports = isAdminRole(userRole) || (hasExplicitRights
+    ? rights.includes('rate_reports')
+    : ['qa officer', 'team leader'].includes(normalizedRole))
   const canSubmitCapa = isAdminRole(userRole) || (hasExplicitRights ? rights.includes('submit_capa') : true)
   const isWarehouseVerifier = isAdminRole(userRole) ||
     ['qa officer', 'auditor', 'quality assurance'].includes(normalizedRole) ||
@@ -755,7 +758,8 @@ export default function CARDetailsModal({
                 myRating={localMyRating}
                 averageRating={localAvgRating}
                 ratingsCount={localRatingsCount}
-                onRate={handleModalRateCar}
+                onRate={canRateReports ? handleModalRateCar : null}
+                readOnly={!canRateReports}
                 variant="detailed"
               />
             </div>

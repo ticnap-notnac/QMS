@@ -287,7 +287,7 @@ function QDDRReportCard({
             myRating={qddr.my_rating}
             averageRating={qddr.average_rating}
             ratingsCount={qddr.ratings_count}
-            onRate={(rating) => onRateQddr && onRateQddr(qddr.id, rating)}
+            onRate={onRateQddr ? (rating) => onRateQddr(qddr.id, rating) : null}
           />
         </div>
       ) : canEdit ? (

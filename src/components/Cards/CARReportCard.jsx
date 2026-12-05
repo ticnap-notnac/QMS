@@ -245,7 +245,7 @@ function CARReportCard({ car, canEdit, onSelectCar, onEditCar, onDeleteCar, onRa
             myRating={car.my_rating}
             averageRating={car.average_rating}
             ratingsCount={car.ratings_count}
-            onRate={(rating) => onRateCar && onRateCar(car.id, rating)}
+            onRate={onRateCar ? (rating) => onRateCar(car.id, rating) : null}
           />
         </div>
       ) : canEdit ? (

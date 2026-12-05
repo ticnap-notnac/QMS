@@ -12,13 +12,59 @@ export const StarRatingAction = ({
   ratingsCount = 0,
   onRate,
   variant = 'compact',
+  readOnly = false,
 }) => {
   const [hoverRating, setHoverRating] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const isReadOnly = readOnly || typeof onRate !== 'function';
   const hasRated = Number.isInteger(Number(myRating)) && Number(myRating) >= 1 && Number(myRating) <= 5;
-  const activeEditMode = !hasRated || isEditing;
+  const activeEditMode = !isReadOnly && (!hasRated || isEditing);
+
+  const starSize = variant === 'detailed' ? 20 : 16;
+
+  if (isReadOnly) {
+    if (!(Number(ratingsCount) > 0 && averageRating != null)) return null;
+    const roundedAvg = Math.round(Number(averageRating));
+    return (
+      <div
+        className={`star-rating-action is-readonly star-rating-${variant}`}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px',
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          borderRadius: '8px',
+          padding: variant === 'detailed' ? '6px 12px' : '4px 8px',
+        }}
+        title={`Overall average: ${Number(averageRating).toFixed(2)} / 5 from ${ratingsCount} review(s)`}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+          {[1, 2, 3, 4, 5].map((star) => (
+            <Star
+              key={star}
+              size={starSize - 1}
+              color={roundedAvg >= star ? '#eab308' : '#cbd5e1'}
+              fill={roundedAvg >= star ? '#eab308' : 'transparent'}
+            />
+          ))}
+        </div>
+        <span
+          style={{
+            fontSize: variant === 'detailed' ? '0.8rem' : '0.72rem',
+            fontWeight: 600,
+            color: '#475569',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          Avg {Number(averageRating).toFixed(1)}★ ({ratingsCount})
+        </span>
+      </div>
+    );
+  }
 
   const handleStarClick = async (e, starValue) => {
     e.stopPropagation();
@@ -31,8 +77,6 @@ export const StarRatingAction = ({
       setIsSubmitting(false);
     }
   };
-
-  const starSize = variant === 'detailed' ? 20 : 16;
 
   if (activeEditMode) {
     return (
