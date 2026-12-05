@@ -64,8 +64,10 @@ const externalRateLimiter = rateLimit({
 
 externalApiRouter.use(externalRateLimiter)
 
-// Loopback webhook receiver for live defense demonstration
-externalApiRouter.post('/simulator/webhook-receiver', externalSimulatorWebhookReceiver)
+// Loopback webhook receiver for non-production demonstration only
+if (process.env.NODE_ENV !== 'production') {
+  externalApiRouter.post('/simulator/webhook-receiver', externalSimulatorWebhookReceiver)
+}
 
 // Scoped API Key endpoints
 externalApiRouter.post('/inventory/sync', requireApiKey('inventory:write'), externalSyncInventory)
