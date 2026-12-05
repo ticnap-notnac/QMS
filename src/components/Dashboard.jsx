@@ -21,7 +21,7 @@ import { TrendingUp, BarChart2, Clock, MoreHorizontal, Calendar, CheckSquare, Fi
 // Custom tooltips for nice monotone popup displays
 import './Dashboard.css'
 import OccurringIssuesSummary from './Dashboard/OccurringIssuesSummary'
-import { prefetchReportsInBackground } from '@/hooks/useReportsLogic'
+import { prefetchReportsInBackground } from '@/hooks/reports/useReportsLogic'
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {

@@ -2,7 +2,7 @@ import app from './index.js'
 import logger from './utils/logger.js'
 
 import { startQueue } from './utils/queue.js'
-import { startRecycleBinPurgeScheduler } from './services/recycleBinService.js'
+import { startRecycleBinPurgeScheduler } from './services/reports/recycleBinService.js'
 
 const PORT = process.env.PORT || 3000
 

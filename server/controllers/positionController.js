@@ -4,7 +4,7 @@ import {
   createPosition as createPositionService,
   deletePosition as deletePositionService,
   updatePosition as updatePositionService
-} from '../services/positionService.js'
+} from '../services/admin/positionService.js'
 
 export const getPositions = createGetHandler(fetchAllPositions)
 

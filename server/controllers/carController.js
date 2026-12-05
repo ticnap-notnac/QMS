@@ -1,6 +1,6 @@
 import { getRequestActor } from '../lib/requestUtils.js'
 import { writeAudit } from '../lib/audit.js'
-import { createCarReport, submitCapaReport, verifyCarEffectiveness, fetchCarsForClause, fetchCarReportById, listCarReports } from '../services/carService.js'
+import { createCarReport, submitCapaReport, verifyCarEffectiveness, fetchCarsForClause, fetchCarReportById, listCarReports } from '../services/reports/carService.js'
 import { safeCreateNotificationsForRoles } from '../lib/notificationHelper.js'
 
 export async function listCars(req, res, next) {
@@ -121,7 +121,7 @@ export async function editCar(req, res, next) {
   const { id } = req.params
 
   try {
-    const { updateCarReport } = await import('../services/carService.js')
+    const { updateCarReport } = await import('../services/reports/carService.js')
     const { data } = await updateCarReport({
       carId: parseInt(id, 10),
       body: req.body,
@@ -139,7 +139,7 @@ export async function deleteCar(req, res, next) {
   const { id } = req.params
 
   try {
-    const { softDeleteCarReport } = await import('../services/carService.js')
+    const { softDeleteCarReport } = await import('../services/reports/carService.js')
     const { data } = await softDeleteCarReport({
       carId: parseInt(id, 10),
       actorAuthId
@@ -154,7 +154,7 @@ export async function deleteCar(req, res, next) {
 export async function getCarRecurringTrends(req, res, next) {
   try {
     const { days = 14 } = req.query
-    const { fetchRecurringTrends } = await import('../services/trendClusteringService.js')
+    const { fetchRecurringTrends } = await import('../services/ai/trendClusteringService.js')
     const clusters = await fetchRecurringTrends({ type: 'CAR', days: Number(days) })
     return res.json(clusters.map(c => c.reports))
   } catch (err) {
@@ -169,7 +169,7 @@ export async function rateCar(req, res, next) {
   const { rating } = req.body
 
   try {
-    const { rateCarReport } = await import('../services/carService.js')
+    const { rateCarReport } = await import('../services/reports/carService.js')
     const { data } = await rateCarReport({
       carId: parseInt(id, 10),
       rating,
@@ -187,7 +187,7 @@ export async function restoreCar(req, res, next) {
   const { id } = req.params
 
   try {
-    const { restoreCarReport } = await import('../services/carService.js')
+    const { restoreCarReport } = await import('../services/reports/carService.js')
     const { data } = await restoreCarReport({
       carId: parseInt(id, 10),
       actorAuthId
@@ -204,7 +204,7 @@ export async function permanentDeleteCar(req, res, next) {
   const { id } = req.params
 
   try {
-    const { permanentDeleteCarReport } = await import('../services/carService.js')
+    const { permanentDeleteCarReport } = await import('../services/reports/carService.js')
     const { data } = await permanentDeleteCarReport({
       carId: parseInt(id, 10),
       actorAuthId

@@ -1,4 +1,4 @@
-import { generateAiSuggestionFromText, autoClassifyTags, generateEvidenceDescription, scanPalletLabel } from '../services/suggestionService.js'
+import { generateAiSuggestionFromText, autoClassifyTags, generateEvidenceDescription, scanPalletLabel } from '../services/ai/suggestionService.js'
 import boss from '../utils/queue.js'
 
 export async function generateSuggestionFromText(req, res, next) {

@@ -1,7 +1,7 @@
 // server/controllers/siteController.js
 // Request parsing + service invocation only. No business logic or DB queries here.
 
-import { fetchAllSites } from '../services/siteService.js'
+import { fetchAllSites } from '../services/admin/siteService.js'
 
 export async function getSites(_req, res, next) {
   try {

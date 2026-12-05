@@ -1,5 +1,5 @@
 import { getRequestActor } from '../lib/requestUtils.js'
-import { fetchResolutionTrends, fetchPendingRatings } from '../services/dashboardService.js'
+import { fetchResolutionTrends, fetchPendingRatings } from '../services/reports/dashboardService.js'
 
 export async function getResolutionTrends(req, res, next) {
   try {

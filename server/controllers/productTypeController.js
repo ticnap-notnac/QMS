@@ -5,8 +5,8 @@ import {
   createProductType as createProductTypeService,
   deleteProductType as deleteProductTypeService,
   updateProductType as updateProductTypeService
-} from '../services/productTypeService.js'
-import { assignProductsToProductType } from '../services/productService.js'
+} from '../services/admin/productTypeService.js'
+import { assignProductsToProductType } from '../services/admin/productService.js'
 
 export const getProductTypes = createGetHandler(fetchAllProductTypes)
 

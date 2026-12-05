@@ -4,7 +4,7 @@ import {
   createLocation as createLocationService,
   deleteLocation as deleteLocationService,
   updateLocation as updateLocationService
-} from '../services/locationService.js'
+} from '../services/admin/locationService.js'
 
 export const getLocations = createGetHandler(fetchAllLocations)
 

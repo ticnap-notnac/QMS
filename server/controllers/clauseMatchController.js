@@ -1,4 +1,4 @@
-import { suggestClausesForCar } from '../services/clauseMatchService.js'
+import { suggestClausesForCar } from '../services/ai/clauseMatchService.js'
 
 /**
  * POST /car/suggest-clauses

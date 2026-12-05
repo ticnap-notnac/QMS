@@ -1,6 +1,6 @@
 import { getRequestActor } from '../lib/requestUtils.js'
 import { writeAudit } from '../lib/audit.js'
-import { createQddrReport, listQddrReports, updateQddrReport, rateQddrReport } from '../services/qddrService.js'
+import { createQddrReport, listQddrReports, updateQddrReport, rateQddrReport } from '../services/reports/qddrService.js'
 import { safeCreateNotificationsForRoles } from '../lib/notificationHelper.js'
 
 export async function listQddrs(req, res, next) {
@@ -65,7 +65,7 @@ export async function deleteQddr(req, res, next) {
   const { id } = req.params
 
   try {
-    const { softDeleteQddrReport } = await import('../services/qddrService.js')
+    const { softDeleteQddrReport } = await import('../services/reports/qddrService.js')
     const { data } = await softDeleteQddrReport({
       id: parseInt(id, 10),
       actorAuthId
@@ -82,7 +82,7 @@ export async function editQddr(req, res, next) {
   const { id } = req.params
 
   try {
-    const { editQddrReport } = await import('../services/qddrService.js')
+    const { editQddrReport } = await import('../services/reports/qddrService.js')
     const { data } = await editQddrReport({
       id: parseInt(id, 10),
       body: req.body,
@@ -97,7 +97,7 @@ export async function editQddr(req, res, next) {
 export async function getQddrRecurringTrends(req, res, next) {
   try {
     const { days = 14 } = req.query
-    const { fetchRecurringTrends } = await import('../services/trendClusteringService.js')
+    const { fetchRecurringTrends } = await import('../services/ai/trendClusteringService.js')
     const clusters = await fetchRecurringTrends({ type: 'QDDR', days: Number(days) })
     return res.json(clusters.map(c => c.reports))
   } catch (err) {
@@ -129,7 +129,7 @@ export async function restoreQddr(req, res, next) {
   const { id } = req.params
 
   try {
-    const { restoreQddrReport } = await import('../services/qddrService.js')
+    const { restoreQddrReport } = await import('../services/reports/qddrService.js')
     const { data } = await restoreQddrReport({
       id: parseInt(id, 10),
       actorAuthId
@@ -146,7 +146,7 @@ export async function permanentDeleteQddr(req, res, next) {
   const { id } = req.params
 
   try {
-    const { permanentDeleteQddrReport } = await import('../services/qddrService.js')
+    const { permanentDeleteQddrReport } = await import('../services/reports/qddrService.js')
     const { data } = await permanentDeleteQddrReport({
       id: parseInt(id, 10),
       actorAuthId

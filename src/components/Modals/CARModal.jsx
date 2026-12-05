@@ -19,7 +19,7 @@ import {
   INITIAL_FIVE_WHYS,
   INITIAL_FISHBONE,
   FISHBONE_LABELS
-} from '@/hooks/useCARDetails'
+} from '@/hooks/reports/useCARDetails'
 import { generateAiSuggestionFromText } from '@/services/suggestionService'
 
 function CARModal({

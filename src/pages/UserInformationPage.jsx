@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import SettingsNavbar from '@/components/Navbars/SettingsNavbar'
-import useUserInformationPageLogic from '@/hooks/useUserInformationPageLogic'
+import useUserInformationPageLogic from '@/hooks/admin/useUserInformationPageLogic'
 import ProfileCard from '@/components/Cards/ProfileCard'
 import './SettingsPage.css'
 

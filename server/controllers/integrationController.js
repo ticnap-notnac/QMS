@@ -14,7 +14,7 @@ import {
   listIntegrationLogs,
   logIntegrationEvent,
   signWebhookPayload
-} from '../services/integrationService.js'
+} from '../services/integrations/integrationService.js'
 
 // ─── Admin & Internal Handlers (JWT Auth) ────────────────────────────────────
 

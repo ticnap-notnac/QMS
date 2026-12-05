@@ -4,7 +4,7 @@ import {
   createDepartment,
   updateDepartment,
   deleteDepartment
-} from '../services/departmentService.js'
+} from '../services/admin/departmentService.js'
 
 export const getDepartments = createGetHandler(fetchAllDepartments)
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { X, FileText, Download, CheckCircle, AlertTriangle, Clock, Star, MapPin, Tag, User, Calendar, Building } from 'lucide-react'
-import { useAuth } from '@/hooks/useAuth'
+import { useAuth } from '@/hooks/user/useAuth'
 import { isAdminRole } from '@/utils/roleUtils.js'
 import { rateCarReport } from '@/services/carService'
 import { rateQddrReport } from '@/services/qddrService'

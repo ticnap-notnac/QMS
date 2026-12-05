@@ -1,6 +1,6 @@
 import { getRequestActor } from '../lib/requestUtils.js'
 import logger from '../utils/logger.js'
-import { sendNewUserCredentialsEmail } from '../services/emailService.js'
+import { sendNewUserCredentialsEmail } from '../services/system/emailService.js'
 import {
   fetchAllUsers,
   fetchMyProfile,
@@ -10,7 +10,7 @@ import {
   deleteUserById,
   updateUserById,
   updateUserStatusById,
-} from '../services/userService.js'
+} from '../services/admin/userService.js'
 
 import { isAdminOrSuperAdminRole } from '../utils/roleUtils.js'
 import { fetchUserRoleAndPermissions } from '../middlewares/roleMiddleware.js'

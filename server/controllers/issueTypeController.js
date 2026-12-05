@@ -1,5 +1,5 @@
 import { getRequestActor } from '../lib/requestUtils.js'
-import issueTypeService from '../services/issueTypeService.js'
+import issueTypeService from '../services/admin/issueTypeService.js'
 
 export async function getIssueTypes(req, res, next) {
   try {

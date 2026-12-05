@@ -4,7 +4,7 @@ import {
   createTemplate,
   updateTemplate,
   deleteTemplate,
-} from '../services/auditChecklistService.js'
+} from '../services/audit/auditChecklistService.js'
 
 export async function getTemplates(req, res, next) {
   const actorAuthId = getRequestActor(req)

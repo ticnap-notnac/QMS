@@ -12,7 +12,7 @@ import {
   removeRole,
   auditRoleDelete,
   auditRoleUpdate
-} from '../services/roleService.js'
+} from '../services/admin/roleService.js'
 
 // ─── Handlers ─────────────────────────────────────────────────────────────────
 
@@ -159,7 +159,7 @@ export async function putRolePositions(req, res) {
     return res.status(403).json({ error: 'Only Administrators can modify Administrator role positions.' })
   }
 
-  const { assignPositionsToRole } = await import('../services/positionService.js')
+  const { assignPositionsToRole } = await import('../services/admin/positionService.js')
   const result = await assignPositionsToRole({ roleId: Number(id), positionIds: positionIds || [], actorAuthId })
 
   if (result.error) return res.status(500).json({ error: result.error.message || result.error })

@@ -14,7 +14,7 @@ import MyReportsList from '../components/Reports/MyReportsList.jsx'
 import { deleteCarReport, fetchCarRecurringTrends } from '../services/carService.js'
 import { deleteQddrReport, fetchQddrRecurringTrends } from '../services/qddrService.js'
 import { CAR_STATUS } from '../../shared/constants'
-import { useReportsLogic } from '@/hooks/useReportsLogic'
+import { useReportsLogic } from '@/hooks/reports/useReportsLogic'
 import { isAdminRole } from '@/utils/roleUtils.js'
 import './ReportsPage.css'
 

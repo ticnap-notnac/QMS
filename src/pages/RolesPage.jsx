@@ -6,7 +6,7 @@ import AdminListPanel from '@/components/Panels/AdminListPanel'
 import SearchForm from '@/components/Forms/SearchForm'
 import Toast from '@/components/UI/Toast.jsx'
 import './AdminPanel.css'
-import useRolesPageLogic from '@/hooks/useRolesPageLogic'
+import useRolesPageLogic from '@/hooks/admin/useRolesPageLogic'
 import {
   loadRoles as loadRolesController,
   createRole as createRoleController,

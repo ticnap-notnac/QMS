@@ -4,7 +4,7 @@ import CARModal from '../components/Modals/CARModal.jsx'
 import Tooltip from '../components/UI/Tooltip.jsx'
 import { AlertTriangle, CheckCircle2, AlertCircle, HelpCircle } from 'lucide-react'
 import { ISOModulesModal, ISOTaskSelectionModal, ISOSubTaskModal, ISOTemplatesModal } from '../components/ISOPage/ISOModals.jsx'
-import useISOLogic from '../hooks/useISOLogic'
+import useISOLogic from '../hooks/iso/useISOLogic'
 import './ISOPage.css'
 
 import { isAdminRole } from '@/utils/roleUtils.js'

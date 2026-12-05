@@ -1,5 +1,5 @@
 import { supabase } from './supabase.js'
-import { sendNotificationEmail } from '../services/emailService.js'
+import { sendNotificationEmail } from '../services/system/emailService.js'
 
 /**
  * Creates a notification for a user and sends an email.

@@ -1,6 +1,6 @@
 import boss from '../utils/queue.js'
 import logger from '../utils/logger.js'
-import { generateAiSuggestionFromText } from '../services/suggestionService.js'
+import { generateAiSuggestionFromText } from '../services/ai/suggestionService.js'
 
 export const registerWorkers = async () => {
   // Ensure queue exists before worker attaches (required in pg-boss v9+)

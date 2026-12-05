@@ -1,5 +1,5 @@
 import DCCFolderContent from '../components/DCCFolderContent.jsx'
-import { useDCCLogic } from '../hooks/useDCCLogic.js'
+import { useDCCLogic } from '../hooks/dcc/useDCCLogic.js'
 import CARDetailsModal from '../components/Modals/CARDetailsModal.jsx'
 import { AuditRunDetailsModal } from '../components/AuditTools/AuditToolsModals'
 import './DCCPage.css'

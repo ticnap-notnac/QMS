@@ -90,16 +90,23 @@ docker compose up --build
 ThesisSystem/
 ├── db/
 │   ├── schema.sql                  # Consolidated PostgreSQL schema & RLS policies
-│   └── migrations/                 # Incremental SQL migrations (002–038)
+│   ├── migrations/                 # Incremental SQL migrations (002–038)
+│   └── policies/                   # Standalone Supabase RLS policy scripts
 ├── scripts/
 │   └── checkSecrets.cjs            # Repository secret scanner
 ├── server/                         # Express.js Backend API
 │   ├── controllers/                # HTTP request/response orchestration
 │   ├── lib/                        # Supabase admin client, audit logger, RBAC cache, schema helpers
 │   ├── middlewares/                # JWT auth, RBAC permissions, API-key auth, Zod validation, error handler
-│   ├── routes/                     # REST endpoints (/api/car, /api/qddr, /api/users, /api/v1/external, etc.)
+│   ├── routes/                     # Domain-grouped REST endpoints
+│   │   ├── admin/                  # Users, roles, departments, locations, positions, products, sites
+│   │   ├── ai/                     # AI & CBR suggestions
+│   │   ├── audit/                  # Audit checklists & ISO compliance
+│   │   ├── integrations/           # Internal & external (/api/v1/external) integration gateways
+│   │   ├── reports/                # CAR, QDDR & dashboard routes
+│   │   └── system/                 # Logs, notifications & dev debug routes
 │   ├── scripts/                    # Operational scripts (e.g., encryptExistingData.js)
-│   ├── services/                   # Business logic, CBR engine, trend clustering, integrations, email
+│   ├── services/                   # Domain-grouped business logic (admin, ai, audit, integrations, reports, system)
 │   ├── tests/                      # Vitest + Supertest backend test suite
 │   ├── utils/                      # AES-256-GCM crypto, CBR helpers, pg-boss queue, logger
 │   ├── validations/                # Zod request validation schemas
@@ -111,7 +118,7 @@ ThesisSystem/
 ├── src/                            # React + Vite Frontend
 │   ├── components/                 # Modular UI (AuditTools, Auth, Cards, Dashboard, Forms, ISOPage, Modals, Print, Reports, UsersTable)
 │   ├── context/                    # React Context providers (LookupContext, etc.)
-│   ├── hooks/                      # Custom hooks (useReportsLogic, useAuditToolsLogic, useSettingsPageLogic, etc.)
+│   ├── hooks/                      # Domain-grouped custom hooks (admin, audit, common, dcc, iso, reports, user)
 │   ├── lib/                        # Centralized API client (api.js) with Supabase JWT token attachment
 │   ├── pages/                      # Top-level pages (Dashboard, Reports, AuditTools, DCC, ISO, Integrations, Admin, Settings)
 │   ├── routes/                     # AppRouter with RBAC route guards

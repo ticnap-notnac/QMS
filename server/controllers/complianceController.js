@@ -1,5 +1,5 @@
 import { getRequestActor } from '../lib/requestUtils.js'
-import { fetchComplianceStats, fetchComplianceTrends } from '../services/complianceService.js'
+import { fetchComplianceStats, fetchComplianceTrends } from '../services/audit/complianceService.js'
 
 /**
  * GET /api/compliance

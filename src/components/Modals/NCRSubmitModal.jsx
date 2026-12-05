@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useAuth } from '../../hooks/useAuth'
+import { useAuth } from '../../hooks/user/useAuth'
 import { Upload as UploadIcon, X, LoaderCircle } from 'lucide-react'
 import SearchableDropdown from '../Forms/SearchableDropdown'
 

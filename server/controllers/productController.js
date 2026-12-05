@@ -5,7 +5,7 @@ import {
   createProductsBulk as createProductsBulkService,
   deleteProduct as deleteProductService,
   updateProduct as updateProductService
-} from '../services/productService.js'
+} from '../services/admin/productService.js'
 
 export const getProducts = createGetHandler(fetchAllProducts)
 

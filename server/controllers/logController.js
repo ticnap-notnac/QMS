@@ -2,7 +2,7 @@ import {
   getSystemLogs,
   insertSystemLog,
   recordSystemLogRead,
-} from '../services/logService.js'
+} from '../services/system/logService.js'
 import logger from '../utils/logger.js'
 
 function sanitizeLogField(value, maxLen = 500) {
