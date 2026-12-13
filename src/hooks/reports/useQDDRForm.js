@@ -311,6 +311,7 @@ export function useQDDRForm() {
     }
 
     setGeneratingReason(true)
+    setEvidenceError(null)
     if (!silent) setError(null)
 
     try {
@@ -332,6 +333,14 @@ export function useQDDRForm() {
         qty: form.qty,
         discrepancyTypes: checkedTypes
       })
+
+      if (res?.is_relevant === false) {
+        const rejectionMsg =
+          res.error ||
+          'The uploaded image does not appear to show warehouse goods, packaging, or a quality defect. Please upload a valid evidence photo.'
+        setEvidenceError(rejectionMsg)
+        return res
+      }
 
       if (res?.description) {
         lastClassifiedReasonRef.current = res.description.trim()
@@ -526,6 +535,14 @@ export function useQDDRForm() {
         mimeType,
         rawBarcode,
       })
+
+      if (result?.is_valid_label === false) {
+        setError(
+          result.error ||
+            'The uploaded image does not appear to be a warehouse barcode or pallet label. Please upload a clear label photo.'
+        )
+        return result
+      }
 
       if (result) {
         const filledFields = []

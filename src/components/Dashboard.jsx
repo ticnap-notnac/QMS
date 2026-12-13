@@ -3,61 +3,12 @@ import { isAdminRole } from '@/utils/roleUtils.js'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/utils/supabase'
 import { request } from '../lib/api'
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  Legend
-} from 'recharts'
-import { TrendingUp, BarChart2, Clock, MoreHorizontal, Calendar, CheckSquare, FileText, CheckCircle2, ClipboardCheck } from 'lucide-react'
+import { Calendar, CheckCircle2, ClipboardCheck } from 'lucide-react'
 
-
-// Custom tooltips for nice monotone popup displays
 import './Dashboard.css'
 import OccurringIssuesSummary from './Dashboard/OccurringIssuesSummary'
+import DashboardAnalyticsCharts from './Dashboard/DashboardAnalyticsCharts'
 import { prefetchReportsInBackground } from '@/hooks/reports/useReportsLogic'
-
-const CustomTooltip = ({ active, payload, label }) => {
-  if (active && payload && payload.length) {
-    const data = payload[0].payload
-    return (
-      <div className="custom-chart-tooltip">
-        <p className="tooltip-title">{label || data.title}</p>
-        <p className="tooltip-value">
-          {payload[0].name}: {payload[0].value}%
-        </p>
-        {data.standard && (
-          <p className="tooltip-standard">
-            Standard: {data.standard}
-          </p>
-        )}
-      </div>
-    )
-  }
-  return null
-}
-
-const CustomResolutionTooltip = ({ active, payload, label }) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="custom-chart-tooltip">
-        <p className="tooltip-title">{label}</p>
-        {payload.map((entry, idx) => (
-          <p key={idx} className="tooltip-resolution">
-            {entry.name}: {entry.value !== null && entry.value !== undefined ? `${entry.value} hours` : '—'}
-          </p>
-        ))}
-      </div>
-    )
-  }
-  return null
-}
 
 export default function Dashboard({ currentUserId, userRole, userPermissions, userDepartmentId }) {
   const navigate = useNavigate()
@@ -75,6 +26,7 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
   const [complianceStats, setComplianceStats] = useState([])
   const [trends, setTrends] = useState([])
   const [resolutionTrend, setResolutionTrend] = useState([])
+  const [analytics, setAnalytics] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [upcomingAudits, setUpcomingAudits] = useState([])
@@ -110,6 +62,7 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
         statsRes,
         trendDataRes,
         resolutionRes,
+        analyticsRes,
         schedulesRes,
         carsRes,
         qddrRes
@@ -118,6 +71,7 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
         request('/compliance'),
         request('/compliance/trends'),
         request('/dashboard/resolution-trends'),
+        request('/dashboard/analytics').catch(() => null),
         supabase
           .from('audit_schedules')
           .select('id, title, scheduled_date, status, audit_checklist_templates(title), iso_standards(name)')
@@ -140,6 +94,7 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
       setComplianceStats(stats)
       setTrends(trendDataRes || [])
       setResolutionTrend(resolutionRes || [])
+      setAnalytics(analyticsRes || null)
 
       const carsList = (Array.isArray(carRes) ? carRes : []).filter(
         c => !['closed', 'deleted'].includes(String(c.status || '').trim().toLowerCase())
@@ -252,22 +207,6 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
     )
   }
 
-  // Format data for Recharts Bar Chart (Compliance by standard)
-  const barChartData = (Array.isArray(complianceStats) ? complianceStats : []).map(s => ({
-    name: s.name,
-    Compliance: s.compliance
-  }))
-
-  // Format data for Recharts Line Chart (Chronological compliance trends)
-  const lineChartData = (Array.isArray(trends) ? trends : []).map(t => ({
-    date: t.completed_at ? new Date(t.completed_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '',
-    Score: t.score,
-    title: t.title,
-    standard: t.standard_name
-  }))
-
-
-
   return (
     <div className="dashboard-content">
       {error && (
@@ -368,94 +307,12 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
       )}
 
       {/* Visual Analytics Section */}
-      <section className="charts-section">
-        <h2 className="charts-section-title">Quality Analytics & Compliance</h2>
-
-        <div className="charts-grid">
-          {/* Bar Chart - Compliance by ISO Standard */}
-          <div className="chart-wrapper" 
-            title="A breakdown showing the latest compliance score percentages for each distinct ISO standard currently audited."
-          >
-            <div className="chart-header">
-              <BarChart2 size={15} color="#1A435A" />
-              <h4 className="chart-title">Standard Compliance Breakdown</h4>
-            </div>
-            <div className="chart-container">
-              {barChartData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={barChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />
-                    <XAxis dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} />
-                    <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} tickLine={false} />
-                    <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(0, 0, 0, 0.02)' }} />
-                    <Bar dataKey="Compliance" fill="#1A435A" radius={[4, 4, 0, 0]} maxBarSize={45} />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="chart-empty">
-                  No compliance data available.
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Line Chart - Compliance Trend */}
-          <div className="chart-wrapper" 
-            title="A chronological trend chart tracking overall audit compliance scores from oldest to newest."
-          >
-            <div className="chart-header">
-              <TrendingUp size={15} color="#1A435A" />
-              <h4 className="chart-title">Audit Compliance Trend</h4>
-            </div>
-            <div className="chart-container">
-              {lineChartData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={lineChartData} margin={{ top: 10, right: 15, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />
-                    <XAxis dataKey="date" stroke="#64748b" fontSize={11} tickLine={false} />
-                    <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} tickLine={false} />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Line type="monotone" dataKey="Score" stroke="#1A435A" strokeWidth={2} dot={{ fill: '#1A435A', r: 4 }} activeDot={{ r: 6 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="chart-empty">
-                  No historical trend audits recorded.
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Line Chart - Resolution Time Trends */}
-          <div className="chart-wrapper" 
-            title="A monthly historical analysis monitoring the average number of hours taken to close NCR, CAR, and QDDR records."
-          >
-            <div className="chart-header">
-              <Clock size={15} color="#1A435A" />
-              <h4 className="chart-title">Average Resolution Time Trend (Hours)</h4>
-            </div>
-            <div className="chart-container">
-              {Array.isArray(resolutionTrend) && resolutionTrend.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={resolutionTrend} margin={{ top: 10, right: 15, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />
-                    <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
-                    <Tooltip content={<CustomResolutionTooltip />} />
-                    <Legend verticalAlign="top" height={36} iconType="circle" />
-                    <Line type="monotone" name="CAR" dataKey="CAR" stroke="#1A435A" strokeWidth={2} dot={{ fill: '#1A435A', r: 4 }} activeDot={{ r: 6 }} connectNulls />
-                    <Line type="monotone" name="QDDR" dataKey="QDDR" stroke="#a1a1aa" strokeWidth={2} dot={{ fill: '#a1a1aa', r: 4 }} activeDot={{ r: 6 }} connectNulls />
-                  </LineChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="chart-empty">
-                  No closed reports data available.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
+      <DashboardAnalyticsCharts
+        complianceStats={complianceStats}
+        trends={trends}
+        resolutionTrend={resolutionTrend}
+        analytics={analytics}
+      />
     </div>
   )
 }

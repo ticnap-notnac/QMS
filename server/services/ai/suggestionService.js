@@ -920,7 +920,7 @@ export async function generateEvidenceDescription({
   if (!cleanBase64) {
     const fallbackDesc = buildFallbackDescription()
     const tags = await autoClassifyTags(fallbackDesc, isQddr ? 'QDDR' : 'CAR')
-    return { description: fallbackDesc, tags, source: 'heuristic' }
+    return { is_relevant: true, description: fallbackDesc, tags, source: 'heuristic' }
   }
 
   const optionalQddrContext = [
@@ -934,12 +934,34 @@ export async function generateEvidenceDescription({
 
   const prompt = isQddr
     ? `You are a Quality Assurance (QA) warehouse inspector converting an uploaded evidence photo into the "Reason of Discrepancy" description for a Quality Defects / Damaged / Discrepancy Report (QDDR).
-Examine the uploaded evidence photo carefully and write a concise, objective 2-3 sentence "Reason of Discrepancy" paragraph that:
+
+Step 1 — Relevance Check:
+First determine whether the image is relevant to warehouse operations, logistics, inventory, commercial goods/products, packaging, cartons, pallets, containers, delivery/shipping labels or documents, or physical/quality defects.
+- Set "is_relevant" to true for any plausible warehouse, inventory, product, packaging, transport, storage, or documentation photo (even if the defect is subtle).
+- Set "is_relevant" to false ONLY if the image is clearly unrelated to warehousing/inventory/commercial goods (for example: a flower vase, selfie/portrait, pet, scenery, meme, or random household/personal object with no warehouse or product-defect context).
+- If "is_relevant" is false, set "description" to "" and provide a short, polite "rejection_reason" explaining what the image appears to show and why it cannot be used as QDDR evidence.
+
+Step 2 — Description (ONLY when "is_relevant" is true):
+Write a concise, objective 2-3 sentence "Reason of Discrepancy" paragraph in "description" that:
 1. Directly describes the visible physical defect, damage, or discrepancy shown in the image (e.g., crushed/dented cans or cartons, wet/leaked packaging, torn stretch wrap, broken seal, punctures, stained boxes, or missing/damaged label).
 ${optionalQddrContext ? `2. Naturally incorporates these provided report details where relevant (do NOT mention any field that is not listed here and never write "N/A"):\n   ${optionalQddrContext}` : '2. Focuses strictly on what is visually observable in the evidence image without inventing missing codes or writing "N/A".'}
-Return ONLY the plain-text paragraph without markdown, quotes, or bullet points.`
+
+Return ONLY valid JSON in this exact format:
+{
+  "is_relevant": true,
+  "rejection_reason": "",
+  "description": ""
+}`
     : `You are a Quality Assurance (QA) inspector writing an objective non-conformance description for a Quality Management System.
-Describe what is visible in the photo and connect it to Product: ${productType || 'N/A'}, Batch/Lot: ${batchNumber || 'N/A'}, Location: ${location || 'N/A'}. Return ONLY the plain-text description paragraph.`
+First check whether the uploaded image is relevant to a workplace, facility, product, equipment, safety, audit, or quality non-conformance. If it is clearly unrelated (e.g., a flower vase, pet, selfie, scenery, or meme), set "is_relevant" to false, leave "description" empty, and explain why in "rejection_reason".
+Otherwise, set "is_relevant" to true and write an objective description in "description" connecting what is visible to Product: ${productType || 'N/A'}, Batch/Lot: ${batchNumber || 'N/A'}, Location: ${location || 'N/A'}.
+
+Return ONLY valid JSON in this exact format:
+{
+  "is_relevant": true,
+  "rejection_reason": "",
+  "description": ""
+}`
 
   const geminiApiKey = process.env.GEMINI_API_KEY
   if (geminiApiKey) {
@@ -964,8 +986,9 @@ Describe what is visible in the photo and connect it to Product: ${productType |
               },
             ],
             generationConfig: {
-              temperature: 0.25,
-              maxOutputTokens: 300,
+              temperature: 0.2,
+              maxOutputTokens: 350,
+              responseMimeType: 'application/json',
             },
           }),
         }
@@ -973,12 +996,41 @@ Describe what is visible in the photo and connect it to Product: ${productType |
 
       if (response.ok) {
         const data = await response.json()
-        const generatedText = (data.candidates?.[0]?.content?.parts?.[0]?.text || '')
-          .replace(/^["']|["']$/g, '')
+        const rawText = (data.candidates?.[0]?.content?.parts?.[0]?.text || '')
+          .replace(/```json|```/g, '')
           .trim()
-        if (generatedText) {
-          const tags = await autoClassifyTags(generatedText, isQddr ? 'QDDR' : 'CAR')
-          return { description: generatedText, tags, source: 'gemini-vision' }
+
+        if (rawText) {
+          try {
+            const parsed = JSON.parse(rawText)
+            if (parsed.is_relevant === false) {
+              const reason = String(parsed.rejection_reason || '').trim()
+              return {
+                is_relevant: false,
+                description: '',
+                tags: [],
+                error:
+                  reason ||
+                  'The uploaded image does not appear to show warehouse goods, packaging, or a quality defect. Please upload a valid evidence photo.',
+                source: 'gemini-vision',
+              }
+            }
+
+            const generatedText = String(parsed.description || '')
+              .replace(/^["']|["']$/g, '')
+              .trim()
+            if (generatedText) {
+              const tags = await autoClassifyTags(generatedText, isQddr ? 'QDDR' : 'CAR')
+              return { is_relevant: true, description: generatedText, tags, source: 'gemini-vision' }
+            }
+          } catch {
+            // Fallback if model returned plain text despite JSON MIME type
+            const generatedText = rawText.replace(/^["']|["']$/g, '').trim()
+            if (generatedText) {
+              const tags = await autoClassifyTags(generatedText, isQddr ? 'QDDR' : 'CAR')
+              return { is_relevant: true, description: generatedText, tags, source: 'gemini-vision' }
+            }
+          }
         }
       }
     } catch (err) {
@@ -988,7 +1040,7 @@ Describe what is visible in the photo and connect it to Product: ${productType |
 
   const fallbackDesc = buildFallbackDescription()
   const tags = await autoClassifyTags(fallbackDesc, isQddr ? 'QDDR' : 'CAR')
-  return { description: fallbackDesc, tags, source: 'heuristic' }
+  return { is_relevant: true, description: fallbackDesc, tags, source: 'heuristic' }
 }
 
 /**
@@ -1004,6 +1056,7 @@ export async function scanPalletLabel({ imageBase64, mimeType = 'image/jpeg', ra
     : 'image/jpeg'
 
   let extracted = {
+    is_valid_label: true,
     material_code: '',
     material_description: '',
     batch_code_su_number: '',
@@ -1015,7 +1068,9 @@ export async function scanPalletLabel({ imageBase64, mimeType = 'image/jpeg', ra
   if (cleanBase64 && geminiApiKey) {
     try {
       const prompt = `You are a warehouse barcode and pallet sticker scanner.
-Inspect this warehouse pallet label / barcode image and extract the following fields:
+First determine if this image actually shows a warehouse pallet label, shipping/product sticker, carton label, or barcode.
+- If the image is NOT a label or barcode (for example: an unrelated object like a flower vase, person, scenery, or photo without a product/warehouse label), set "is_valid_label" to false, explain briefly in "rejection_reason", and leave all extracted fields as empty strings "".
+- Otherwise, set "is_valid_label" to true, leave "rejection_reason" empty, and extract the following fields:
 1. "material_code": The Material / Item Code (e.g., the number next to "Material", such as "1011" or "1165", or the item barcode digits).
 2. "material_description": The Item / Material Description text printed below or near the Material number (e.g., "AL Crema Asada Can 48x370ml" or "Cow Evapsarap 48x360ml").
 3. "batch_code_su_number": The Batch Code under "Batch / Expiry" (e.g., "10SE27JST2" or "20JL27TCB3"). If no batch code is shown, use the SU / SSCC barcode number (e.g., "1004230347").
@@ -1024,6 +1079,8 @@ ${cleanBarcode ? `Note: A barcode scanner also detected this raw value from the 
 
 Return ONLY valid JSON in this exact format:
 {
+  "is_valid_label": true,
+  "rejection_reason": "",
   "material_code": "",
   "material_description": "",
   "batch_code_su_number": "",
@@ -1064,6 +1121,20 @@ Return ONLY valid JSON in this exact format:
           .trim()
         if (rawText) {
           const parsed = JSON.parse(rawText)
+          if (parsed.is_valid_label === false && !cleanBarcode) {
+            return {
+              is_valid_label: false,
+              error:
+                String(parsed.rejection_reason || '').trim() ||
+                'The uploaded image does not appear to be a warehouse barcode or pallet label. Please upload a clear label photo.',
+              material_code: '',
+              material_description: '',
+              batch_code_su_number: '',
+              expiry_date: '',
+              source: 'gemini-vision'
+            }
+          }
+
           const rawDesc = String(parsed.material_description || '').trim()
           const rawExp = String(parsed.expiry_date || '').trim()
           const combinedDesc =
@@ -1072,6 +1143,7 @@ Return ONLY valid JSON in this exact format:
               : rawDesc || (rawExp ? `Exp: ${rawExp}` : '')
 
           extracted = {
+            is_valid_label: true,
             material_code: String(parsed.material_code || '').trim(),
             material_description: combinedDesc,
             batch_code_su_number: String(parsed.batch_code_su_number || '').trim(),

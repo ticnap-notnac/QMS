@@ -1052,8 +1052,23 @@ function QDDRModal({
                   />
 
                   {evidenceError && (
-                    <div style={{ color: '#dc2626', fontSize: '12px' }}>
-                      {evidenceError}
+                    <div
+                      role="alert"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '6px',
+                        padding: '8px 10px',
+                        borderRadius: '6px',
+                        background: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        color: '#b91c1c',
+                        fontSize: '12px',
+                        lineHeight: 1.4
+                      }}
+                    >
+                      <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: '1px' }} />
+                      <span>{evidenceError}</span>
                     </div>
                   )}
 
