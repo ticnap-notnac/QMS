@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { sanitizeErrorMessage } from '@/utils/friendlyError'
 
 export default function Toast({ 
   message, 
@@ -50,7 +51,7 @@ export default function Toast({
             {type === 'info' && '🔹'}
           </span>
           <div className="toast-body-text" style={{ flex: 1 }}>
-            <p style={{ margin: 0 }}>{message}</p>
+            <p style={{ margin: 0 }}>{type === 'error' ? sanitizeErrorMessage(message) : message}</p>
             {onConfirm && (
               <div style={{ marginTop: '8px', display: 'flex', gap: '8px' }}>
                 <button 

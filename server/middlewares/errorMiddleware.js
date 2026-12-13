@@ -22,8 +22,8 @@ export function errorHandler(err, req, res, next) {
 
   const isProd500 = status >= 500 && process.env.NODE_ENV === 'production'
   const message = isProd500
-    ? 'Internal Server Error'
-    : (err?.message || String(err) || 'An unexpected system error occurred. Our technical team has been notified. Please try again.')
+    ? 'Something went wrong on our end. Please try again in a moment.'
+    : (err?.message || String(err) || 'Something went wrong on our end. Please try again in a moment.')
 
   const details = status >= 500 ? undefined : (err?.details || undefined)
 

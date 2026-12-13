@@ -101,9 +101,16 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
       }
     }
 
+    if (message.includes('database error') || (authError?.status && authError.status >= 500)) {
+      return {
+        status: 500,
+        error: 'We could not create this user account right now. Please double-check the entered details and try again.',
+      }
+    }
+
     return {
       status: authError?.status || 400,
-      error: authError?.message || 'We could not create this user. Please check the entered details and try again.',
+      error: 'We could not create this user. Please check the entered details and try again.',
     }
   }
 

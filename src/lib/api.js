@@ -1,4 +1,5 @@
 import { supabase } from '@/utils/supabase'
+import { sanitizeErrorMessage } from '@/utils/friendlyError'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'
 
@@ -38,25 +39,7 @@ async function getAccessToken() {
 }
 
 function toPlainLanguageError(message) {
-  const text = String(message || '').trim()
-
-  if (!text) {
-    return 'We could not complete this action. Please try again.'
-  }
-
-  if (/only gmail addresses are allowed/i.test(text)) {
-    return 'Please use a Gmail address.'
-  }
-
-  if (/could not create the user account/i.test(text)) {
-    return 'We could not create this user. Please check the details and try again.'
-  }
-
-  if (/profile record/i.test(text)) {
-    return 'The account was created, but something went wrong while saving the user details. Please refresh and try again.'
-  }
-
-  return text
+  return sanitizeErrorMessage(message, 'We could not complete this action. Please try again.')
 }
 
 async function request(path, options = {}) {
@@ -66,14 +49,19 @@ async function request(path, options = {}) {
 
   const isMultipart = restOptions.body instanceof FormData
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...restOptions,
-    headers: {
-      ...(!isMultipart ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-      ...(requestHeaders || {}),
-    },
-  })
+  let response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...restOptions,
+      headers: {
+        ...(!isMultipart ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        ...(requestHeaders || {}),
+      },
+    })
+  } catch (networkErr) {
+    throw new Error(toPlainLanguageError(networkErr?.message || 'Failed to fetch'))
+  }
 
   const text = await response.text()
   const contentType = response.headers.get('content-type') || ''

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/utils/supabase';
 import { fetchMyProfile } from '@/services/userService';
+import { sanitizeErrorMessage } from '@/utils/friendlyError';
 
 export const useUserProfile = (authUserId) => {
   const [userProfile, setUserProfile] = useState(null);
@@ -77,7 +78,7 @@ export const useUserProfile = (authUserId) => {
           });
         }
       } catch (err) {
-        if (isMounted) setError(err.message);
+        if (isMounted) setError(sanitizeErrorMessage(err, 'We could not load your profile right now. Please refresh and try again.'));
       } finally {
         if (isMounted) setLoading(false);
       }
