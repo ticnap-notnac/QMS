@@ -274,7 +274,9 @@ function CARReportCard({ car, canEdit, onSelectCar, onEditCar, onDeleteCar, onRa
             display: 'block',
             fontSize: '13.5px',
             lineHeight: 1.55,
-            color: '#1e293b'
+            color: '#1e293b',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word'
           }}
         >
           {car.details_of_nonconformance || 'No details provided.'}

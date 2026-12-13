@@ -280,7 +280,9 @@ function QDDRReportCard({
             display: 'block',
             fontSize: '13.5px',
             lineHeight: 1.55,
-            color: '#1e293b'
+            color: '#1e293b',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word'
           }}
         >
           {qddr.reason_of_discrepancy || 'No details provided.'}
