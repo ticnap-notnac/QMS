@@ -618,7 +618,7 @@ ${ragReferenceCases.map((q, i) => `${i + 1}. [Similarity: ${Math.round((q.baseSi
 Respond ONLY in this JSON format with no markdown:
 {"suggestion": "specific corrective/disposition action here", "preventive_suggestion": "specific preventive action here"}`
 
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -771,7 +771,7 @@ ${ragCarCases.map((c, i) => `${i + 1}. [Similarity: ${Math.round((c.baseSim || 0
 Respond ONLY in this JSON format with no markdown:
 {"suggestion": "immediate corrective action here", "preventive_suggestion": "long-term preventive action plan here"}`
 
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
