@@ -5,6 +5,21 @@ import { writeAudit } from '../../lib/audit.js'
 import { encryptFields, decryptFields, decryptRows, CAR_ENCRYPTED_FIELDS } from '../../utils/crypto.js'
 import { fetchUserRoleAndPermissions } from '../../middlewares/roleMiddleware.js'
 
+const CAR_SELECT_NO_EMBEDDING = [
+  'id', 'reference_no', 'requesting_department', 'responsible_department',
+  'requestor', 'recipient', 'date', 'reason_reissue', 'no_reply',
+  're_corrective_action', 'type_of_nonconformance', 'others',
+  'product_material_name', 'model_type', 'control_no', 'affected_quantity',
+  'details_of_nonconformance', 'request_date', 'prepared_by_audited_by',
+  'acknowledged_by', 'acknowledged_by_name', 'acknowledged_by_position',
+  'status', 'created_at', 'updated_at', 'root_cause_analysis',
+  'corrective_action', 'preventive_action', 'capa_submitted_at',
+  'verification_notes', 'verification_date', 'verified_by',
+  'audit_schedule_id', 'audit_result_id', 'resolution_time', 'site_id',
+  'verification_rating', 'target_verification_date', 'trend_cluster_id',
+  'average_rating', 'ratings_count'
+].join(', ')
+
 function normalizeText(value) {
   return String(value || '').trim()
 }
@@ -289,7 +304,7 @@ export async function createCarReport({ body, reportedByAuthId }) {
     }
 
     const encryptedPayload = encryptFields(payload, CAR_ENCRYPTED_FIELDS)
-    const res = await supabase.from('car_reports').insert(encryptedPayload).select('*').maybeSingle()
+    const res = await supabase.from('car_reports').insert(encryptedPayload).select(CAR_SELECT_NO_EMBEDDING).maybeSingle()
     if (!res.error) {
       data = decryptFields(res.data, CAR_ENCRYPTED_FIELDS)
       error = null
@@ -378,7 +393,7 @@ export async function submitCapaReport({ carId, rootCauseAnalysis, correctiveAct
     .from('car_reports')
     .update(capaUpdatePayload)
     .eq('id', carId)
-    .select('*')
+    .select(CAR_SELECT_NO_EMBEDDING)
     .maybeSingle()
 
   if (error) throw error
@@ -492,7 +507,7 @@ export async function verifyCarEffectiveness({ carId, outcome, notes, verificati
     .from('car_reports')
     .update(verifyUpdatePayload)
     .eq('id', carId)
-    .select('*')
+    .select(CAR_SELECT_NO_EMBEDDING)
     .maybeSingle()
 
   if (error) throw error
@@ -611,21 +626,7 @@ export async function listCarReports({ status = 'all', limit = 500, summary = fa
     'requesting_department', 'responsible_department', 'recipient', 'site_id'
   ].join(', ')
 
-  const selectNoEmbedding = [
-    'id', 'reference_no', 'requesting_department', 'responsible_department',
-    'requestor', 'recipient', 'date', 'reason_reissue', 'no_reply',
-    're_corrective_action', 'type_of_nonconformance', 'others',
-    'product_material_name', 'model_type', 'control_no', 'affected_quantity',
-    'details_of_nonconformance', 'request_date', 'prepared_by_audited_by',
-    'acknowledged_by', 'acknowledged_by_name', 'acknowledged_by_position',
-    'status', 'created_at', 'updated_at', 'root_cause_analysis',
-    'corrective_action', 'preventive_action', 'capa_submitted_at',
-    'verification_notes', 'verification_date', 'verified_by',
-    'audit_schedule_id', 'audit_result_id', 'resolution_time', 'site_id',
-    'verification_rating', 'target_verification_date', 'trend_cluster_id',
-    'average_rating', 'ratings_count',
-    'audit_schedules(id, title, scheduled_date)'
-  ].join(', ')
+  const selectNoEmbedding = `${CAR_SELECT_NO_EMBEDDING}, audit_schedules(id, title, scheduled_date)`
 
   let res = await buildQuery(summary ? selectSummary : selectNoEmbedding)
   if (res.error) {
@@ -647,7 +648,7 @@ export async function listCarReports({ status = 'all', limit = 500, summary = fa
 export async function fetchCarReportById(carId, actorAuthId = null) {
   const { data, error } = await supabase
     .from('car_reports')
-    .select('*')
+    .select(CAR_SELECT_NO_EMBEDDING)
     .eq('id', carId)
     .maybeSingle()
 
@@ -716,7 +717,7 @@ export async function softDeleteCarReport({ carId, actorAuthId }) {
       updated_at: new Date().toISOString()
     })
     .eq('id', carId)
-    .select('*')
+    .select(CAR_SELECT_NO_EMBEDDING)
     .maybeSingle()
 
   if (error) throw error
@@ -747,7 +748,7 @@ export async function softDeleteCarReport({ carId, actorAuthId }) {
 export async function restoreCarReport({ carId, actorAuthId }) {
   const { data: existing, error: findErr } = await supabase
     .from('car_reports')
-    .select('*')
+    .select(CAR_SELECT_NO_EMBEDDING)
     .eq('id', carId)
     .maybeSingle()
 
@@ -772,7 +773,7 @@ export async function restoreCarReport({ carId, actorAuthId }) {
       updated_at: new Date().toISOString()
     })
     .eq('id', carId)
-    .select('*')
+    .select(CAR_SELECT_NO_EMBEDDING)
     .maybeSingle()
 
   if (error) throw error
@@ -807,7 +808,7 @@ export async function permanentDeleteCarReport({ carId, actorAuthId }) {
     .from('car_reports')
     .delete()
     .eq('id', carId)
-    .select('*')
+    .select(CAR_SELECT_NO_EMBEDDING)
     .maybeSingle()
 
   if (error) throw error
@@ -936,7 +937,7 @@ export async function updateCarReport({ carId, body = {}, actorAuthId }) {
       .from('car_reports')
       .update(encryptedPayload)
       .eq('id', carId)
-      .select('*')
+      .select(CAR_SELECT_NO_EMBEDDING)
       .maybeSingle()
 
     if (error) throw error

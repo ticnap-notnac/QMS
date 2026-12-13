@@ -698,11 +698,25 @@ export async function dispatchClosedQddrToInventoryIntegration(qddr) {
 
 // ─── 4. External API: Poll & Acknowledge Closed QDDRs ────────────────────────
 
+const QDDR_INTEGRATION_COLUMNS = [
+  'id', 'reference_no', 'status', 'date', 'time', 'location',
+  'material_code', 'material_description', 'batch_code_su_number',
+  'po_reference', 'drwb_number', 'brand_supplier', 'trucker_broker',
+  'plate_number', 'container_number', 'qty', 'others',
+  'holes_punctures', 'deformed_torn', 'open_carton', 'crushed_dented',
+  'wet_leaked', 'stain_graffiti', 'bulging', 'improper_stretch_wrapping',
+  'wrong_no_batchcode', 'opened_seal', 'no_label_broken_label',
+  'short_pack', 'excess_shipment', 'documentation_error',
+  'picking_discrepancy', 'reason_of_discrepancy', 'corrective_action',
+  'preventive_action', 'inventory_sync_status', 'inventory_synced_at',
+  'updated_at'
+].join(', ')
+
 export async function getClosedQddrsForExternalApi({ onlyUnsynced = false, limit = 50, keyPrefix = null, ipAddress = null } = {}) {
   await ensureIntegrationSchema()
   let query = supabase
     .from('qddr_reports')
-    .select('*')
+    .select(QDDR_INTEGRATION_COLUMNS)
     .ilike('status', 'closed')
     .order('id', { ascending: false })
     .limit(Math.min(200, Math.max(1, Number(limit) || 50)))
@@ -735,7 +749,7 @@ export async function acknowledgeClosedQddrStockDeduction({ idOrRef, keyPrefix =
   await ensureIntegrationSchema()
   const raw = String(idOrRef || '').trim()
 
-  let query = supabase.from('qddr_reports').select('*')
+  let query = supabase.from('qddr_reports').select('id, reference_no, qty')
   if (/^\d+$/.test(raw)) {
     query = query.eq('id', Number(raw))
   } else {
@@ -757,7 +771,7 @@ export async function acknowledgeClosedQddrStockDeduction({ idOrRef, keyPrefix =
       inventory_synced_at: new Date().toISOString()
     })
     .eq('id', qddr.id)
-    .select('*')
+    .select(QDDR_INTEGRATION_COLUMNS)
     .maybeSingle()
 
   if (updateErr) throw updateErr

@@ -4,6 +4,23 @@ import logger from '../../utils/logger.js'
 import { sendQddrClosedEmail } from '../system/emailService.js'
 import { encryptFields, decryptFields, decryptRows, QDDR_ENCRYPTED_FIELDS } from '../../utils/crypto.js'
 
+const QDDR_COLUMNS_LIST = [
+  'id', 'reference_no', 'location', 'date', 'time', 'trucker_broker',
+  'plate_number', 'container_number', 'po_reference', 'drwb_number',
+  'brand_supplier', 'material_description', 'material_code',
+  'batch_code_su_number', 'evidence_urls', 'holes_punctures',
+  'deformed_torn', 'open_carton', 'crushed_dented', 'wet_leaked',
+  'stain_graffiti', 'bulging', 'improper_stretch_wrapping',
+  'wrong_no_batchcode', 'opened_seal', 'no_label_broken_label',
+  'short_pack', 'excess_shipment', 'documentation_error',
+  'picking_discrepancy', 'others', 'qty', 'reason_of_discrepancy',
+  'corrective_action', 'preventive_action', 'reported_by', 'approved_by',
+  'noted_by', 'leader', 'status', 'created_at', 'updated_at', 'site_id',
+  'trend_cluster_id', 'average_rating', 'ratings_count'
+]
+const QDDR_SELECT_NO_EMBEDDING = QDDR_COLUMNS_LIST.join(', ')
+const QDDR_SELECT_NO_EMBEDDING_NO_EVIDENCE = QDDR_COLUMNS_LIST.filter((c) => c !== 'evidence_urls').join(', ')
+
 function isAdminRole(roleName) {
   const norm = String(roleName || '').trim().toLowerCase()
   if (!norm) return false
@@ -192,20 +209,7 @@ export async function listQddrReports({ status = 'all', limit = 500, summary = f
     'no_label_broken_label', 'site_id'
   ].join(', ')
 
-  const selectNoEmbedding = [
-    'id', 'reference_no', 'location', 'date', 'time', 'trucker_broker',
-    'plate_number', 'container_number', 'po_reference', 'drwb_number',
-    'brand_supplier', 'material_description', 'material_code',
-    'batch_code_su_number', 'evidence_urls', 'holes_punctures',
-    'deformed_torn', 'open_carton', 'crushed_dented', 'wet_leaked',
-    'stain_graffiti', 'bulging', 'improper_stretch_wrapping',
-    'wrong_no_batchcode', 'opened_seal', 'no_label_broken_label',
-    'short_pack', 'excess_shipment', 'documentation_error',
-    'picking_discrepancy', 'others', 'qty', 'reason_of_discrepancy',
-    'corrective_action', 'preventive_action', 'reported_by', 'approved_by',
-    'noted_by', 'leader', 'status', 'created_at', 'updated_at', 'site_id',
-    'trend_cluster_id', 'average_rating', 'ratings_count'
-  ].join(', ')
+  const selectNoEmbedding = QDDR_SELECT_NO_EMBEDDING
 
   let res = await buildQuery(summary ? selectSummary : selectNoEmbedding)
   if (res.error) {
@@ -362,10 +366,10 @@ export async function createQddrReport({ body, reportedByAuthId }) {
     }
 
     const encryptedPayload = encryptFields(payload, QDDR_ENCRYPTED_FIELDS)
-    let res = await supabase.from('qddr_reports').insert(encryptedPayload).select('*').maybeSingle()
+    let res = await supabase.from('qddr_reports').insert(encryptedPayload).select(QDDR_SELECT_NO_EMBEDDING).maybeSingle()
     if (res.error && /evidence_urls/i.test(res.error.message || '')) {
       const { evidence_urls: _eu, ...fallbackPayload } = encryptedPayload
-      res = await supabase.from('qddr_reports').insert(fallbackPayload).select('*').maybeSingle()
+      res = await supabase.from('qddr_reports').insert(fallbackPayload).select(QDDR_SELECT_NO_EMBEDDING_NO_EVIDENCE).maybeSingle()
     }
     if (!res.error) {
       data = decryptFields(res.data, QDDR_ENCRYPTED_FIELDS)
@@ -534,7 +538,7 @@ export async function updateQddrReport({ id, body, actorAuthId }) {
     .from('qddr_reports')
     .update(encryptedUpdates)
     .eq('id', id)
-    .select('*')
+    .select(QDDR_SELECT_NO_EMBEDDING)
     .maybeSingle()
 
   if (error) {
@@ -598,7 +602,7 @@ export async function softDeleteQddrReport({ id, actorAuthId }) {
       updated_at: new Date().toISOString()
     })
     .eq('id', id)
-    .select('*')
+    .select(QDDR_SELECT_NO_EMBEDDING)
     .maybeSingle()
 
   if (error) throw error
@@ -629,7 +633,7 @@ export async function softDeleteQddrReport({ id, actorAuthId }) {
 export async function restoreQddrReport({ id, actorAuthId }) {
   const { data: existing, error: findError } = await supabase
     .from('qddr_reports')
-    .select('*')
+    .select('id, site_id')
     .eq('id', id)
     .maybeSingle()
 
@@ -654,7 +658,7 @@ export async function restoreQddrReport({ id, actorAuthId }) {
       updated_at: new Date().toISOString()
     })
     .eq('id', id)
-    .select('*')
+    .select(QDDR_SELECT_NO_EMBEDDING)
     .maybeSingle()
 
   if (error) throw error
@@ -707,7 +711,7 @@ export async function permanentDeleteQddrReport({ id, actorAuthId }) {
     .from('qddr_reports')
     .delete()
     .eq('id', id)
-    .select('*')
+    .select('id, reference_no')
     .maybeSingle()
 
   if (error) throw error
@@ -839,7 +843,7 @@ export async function editQddrReport({ id, body = {}, actorAuthId }) {
       .from('qddr_reports')
       .update(encryptedPayload)
       .eq('id', id)
-      .select('*')
+      .select(QDDR_SELECT_NO_EMBEDDING)
       .maybeSingle()
 
     if (error && /evidence_urls/i.test(error.message || '')) {
@@ -848,7 +852,7 @@ export async function editQddrReport({ id, body = {}, actorAuthId }) {
         .from('qddr_reports')
         .update(fallbackPayload)
         .eq('id', id)
-        .select('*')
+        .select(QDDR_SELECT_NO_EMBEDDING_NO_EVIDENCE)
         .maybeSingle()
       updated = retry.data
       error = retry.error
@@ -859,7 +863,7 @@ export async function editQddrReport({ id, body = {}, actorAuthId }) {
   } else {
     const { data: current } = await supabase
       .from('qddr_reports')
-      .select('*')
+      .select(QDDR_SELECT_NO_EMBEDDING)
       .eq('id', id)
       .maybeSingle()
     data = decryptFields(current, QDDR_ENCRYPTED_FIELDS)

@@ -67,7 +67,7 @@ export function AuditChecklistSection({
 
       const { data, error } = await supabase.storage
         .from('audit-evidence')
-        .upload(filePath, file)
+        .upload(filePath, file, { cacheControl: '31536000', upsert: false })
 
       if (error) throw error
 

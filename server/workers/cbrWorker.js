@@ -7,7 +7,7 @@ export const registerWorkers = async () => {
   await boss.createQueue('cbr-suggestion-text')
 
   // Worker for CAR & QDDR text CBR + RAG generation
-  await boss.work('cbr-suggestion-text', async (jobs) => {
+  await boss.work('cbr-suggestion-text', { pollingIntervalSeconds: 10 }, async (jobs) => {
     const job = Array.isArray(jobs) ? jobs[0] : jobs
     const {
       description,

@@ -14,6 +14,9 @@ const boss = new PgBoss({
   connectionString: process.env.PG_BOSS_DATABASE_URL || process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
   max: 2, // Limit pg-boss connection pool size to prevent exceeding Supabase pool limits (15)
+  monitorIntervalSeconds: 300,
+  maintenanceIntervalSeconds: 600,
+  cronMonitorIntervalSeconds: 45,
 })
 
 boss.on('error', error => logger.error(`pg-boss error: ${error.message}`))

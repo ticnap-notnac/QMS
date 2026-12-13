@@ -633,7 +633,7 @@ export function useReportsLogic({ currentUserId, userRole, userPermissions, auth
 
           const { error: uploadErr } = await supabase.storage
             .from('audit-evidence')
-            .upload(filePath, item.file)
+            .upload(filePath, item.file, { cacheControl: '31536000', upsert: false })
 
           if (!uploadErr) {
             const { data: urlData } = supabase.storage
