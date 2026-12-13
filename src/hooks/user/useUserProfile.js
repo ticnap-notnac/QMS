@@ -27,45 +27,28 @@ export const useUserProfile = (authUserId) => {
 
         const data = await fetchMyProfile();
 
-        let deptName = data?.departments?.department_name || null;
-        if (!deptName && data?.department_id) {
-          const { data: dept } = await supabase
-            .from('departments')
-            .select('department_name')
-            .eq('id', data.department_id)
-            .maybeSingle();
-          deptName = dept?.department_name || null;
-        }
-
-        let posName = data?.positions?.position_name || null;
-        if (!posName && data?.position_id) {
-          const { data: pos } = await supabase
-            .from('positions')
-            .select('position_name')
-            .eq('id', data.position_id)
-            .maybeSingle();
-          posName = pos?.position_name || null;
-        }
-
-        let rName = data?.roles?.role_name || null;
-        if (!rName && data?.role_id) {
-          const { data: r } = await supabase
-            .from('roles')
-            .select('role_name')
-            .eq('id', data.role_id)
-            .maybeSingle();
-          rName = r?.role_name || null;
-        }
-
-        let sName = data?.sites?.site_name || null;
-        if (!sName && data?.site_id) {
-          const { data: s } = await supabase
-            .from('sites')
-            .select('site_name')
-            .eq('id', data.site_id)
-            .maybeSingle();
-          sName = s?.site_name || null;
-        }
+        const [deptName, posName, rName, sName] = await Promise.all([
+          data?.departments?.department_name
+            ? Promise.resolve(data.departments.department_name)
+            : data?.department_id
+              ? supabase.from('departments').select('department_name').eq('id', data.department_id).maybeSingle().then(r => r.data?.department_name || null)
+              : Promise.resolve(null),
+          data?.positions?.position_name
+            ? Promise.resolve(data.positions.position_name)
+            : data?.position_id
+              ? supabase.from('positions').select('position_name').eq('id', data.position_id).maybeSingle().then(r => r.data?.position_name || null)
+              : Promise.resolve(null),
+          data?.roles?.role_name
+            ? Promise.resolve(data.roles.role_name)
+            : data?.role_id
+              ? supabase.from('roles').select('role_name').eq('id', data.role_id).maybeSingle().then(r => r.data?.role_name || null)
+              : Promise.resolve(null),
+          data?.sites?.site_name
+            ? Promise.resolve(data.sites.site_name)
+            : data?.site_id
+              ? supabase.from('sites').select('site_name').eq('id', data.site_id).maybeSingle().then(r => r.data?.site_name || null)
+              : Promise.resolve(null),
+        ]);
 
         if (isMounted) {
           setUserProfile({

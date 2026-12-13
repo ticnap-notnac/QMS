@@ -67,7 +67,7 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
         carsRes,
         qddrRes
       ] = await Promise.all([
-        request('/car?status=active&limit=100'),
+        request('/car?status=active&limit=100&summary=true'),
         request('/compliance'),
         request('/compliance/trends'),
         request('/dashboard/resolution-trends'),
@@ -87,7 +87,7 @@ export default function Dashboard({ currentUserId, userRole, userPermissions, us
           .or('status.eq.under_verification,target_verification_date.not.is.null')
           .order('target_verification_date', { ascending: true, nullsFirst: false })
           .limit(5),
-        request('/qddr?status=active&limit=100')
+        request('/qddr?status=active&limit=100&summary=true')
       ])
 
       const stats = statsRes || []

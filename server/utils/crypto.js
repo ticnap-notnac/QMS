@@ -51,9 +51,14 @@ export function parseKeyBuffer(rawKey) {
   )
 }
 
+let cachedRawKey = null
+let cachedKeyBuffer = null
+
 function resolveKey() {
   const raw = process.env.DB_ENCRYPTION_KEY
   if (!raw || !String(raw).trim()) {
+    cachedRawKey = null
+    cachedKeyBuffer = null
     if (process.env.NODE_ENV === 'production') {
       throw new Error('DB_ENCRYPTION_KEY must be configured in production.')
     }
@@ -65,7 +70,12 @@ function resolveKey() {
     }
     return null
   }
-  return parseKeyBuffer(raw)
+  if (raw === cachedRawKey && cachedKeyBuffer) {
+    return cachedKeyBuffer
+  }
+  cachedKeyBuffer = parseKeyBuffer(raw)
+  cachedRawKey = raw
+  return cachedKeyBuffer
 }
 
 export function isEncryptionEnabled() {

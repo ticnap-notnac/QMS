@@ -3,7 +3,6 @@ import { isAdminRole } from '../utils/roleUtils.js'
 import { Folder, FileText, Search, ArrowLeft, AlertCircle, ChevronDown, ChevronRight, Download, Terminal, ShieldAlert, Share2, Settings, File, Eye, X, Calendar, SlidersHorizontal, Trash2, RotateCcw, RefreshCw, Clock, AlertTriangle, FileCheck, Layers, LayoutGrid, LayoutList, List } from 'lucide-react'
 import SystemLogsPanel from './Panels/SystemLogsPanel.jsx'
 import { supabase } from '../utils/supabase'
-import html2pdf from 'html2pdf.js'
 import CARPrintTemplate from './Print/CARPrintTemplate.jsx'
 import NCRPrintTemplate from './Print/NCRPrintTemplate.jsx'
 import QDDRPrintTemplate from './Print/QDDRPrintTemplate.jsx'
@@ -341,6 +340,7 @@ export default function DCCFolderContent({
       }
 
       try {
+        const { default: html2pdf } = await import('html2pdf.js')
         await html2pdf().from(elementRef).set(opt).save()
       } catch (err) {
         console.error('Error generating PDF:', err)

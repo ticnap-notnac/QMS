@@ -48,8 +48,8 @@ export default function OccurringIssuesSummary({ onRefresh, initialCars = null, 
       }
 
       const [carResult, qddrResult] = await Promise.all([
-        request('/car?status=active&limit=100'),
-        request('/qddr?status=active&limit=100')
+        request('/car?status=active&limit=100&summary=true'),
+        request('/qddr?status=active&limit=100&summary=true')
       ])
 
       const carsList = (Array.isArray(carResult) ? carResult : [])

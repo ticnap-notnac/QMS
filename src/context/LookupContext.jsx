@@ -61,6 +61,7 @@ export function LookupProvider({ children }) {
         fetchSites(),
         fetchPositions(),
         fetchProducts().catch(() => []),
+        resolveUserSite(session),
       ])
       // If a reload unexpectedly returns empty arrays but we already have values,
       // preserve the existing lookups to avoid wiping the UI due to a transient API glitch.
@@ -83,7 +84,6 @@ export function LookupProvider({ children }) {
       setSites(Array.isArray(s) ? s : [])
       setPositions(Array.isArray(p) ? p : [])
       setProducts(Array.isArray(prod) ? prod : [])
-      await resolveUserSite(session)
     } catch (err) {
       console.error('Lookup reload error:', err)
       setRoles([])
@@ -101,9 +101,9 @@ export function LookupProvider({ children }) {
     // Initial load check
     reloadLookups()
 
-    // Listen for auth state changes (e.g. user logs in)
+    // Listen for auth state changes (skip INITIAL_SESSION/TOKEN_REFRESHED to avoid duplicate fetches)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session) {
+      if (event === 'SIGNED_IN' && session) {
         reloadLookups()
       }
     })

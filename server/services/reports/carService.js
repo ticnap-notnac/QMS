@@ -3,6 +3,7 @@ import { CAR_STATUS } from '../../../shared/constants.js'
 import { safeCreateNotificationsForRolesAndDepartment } from '../../lib/notificationHelper.js'
 import { writeAudit } from '../../lib/audit.js'
 import { encryptFields, decryptFields, decryptRows, CAR_ENCRYPTED_FIELDS } from '../../utils/crypto.js'
+import { fetchUserRoleAndPermissions } from '../../middlewares/roleMiddleware.js'
 
 function normalizeText(value) {
   return String(value || '').trim()
@@ -574,11 +575,11 @@ export async function fetchCarsForClause(clauseId, actorAuthId = null) {
  * Supports filtering by status: 'all' (non-deleted), 'active' (open/non-closed/non-deleted),
  * 'closed', or 'deleted'. Enforces site scoping for non-administrators.
  */
-export async function listCarReports({ status = 'all', limit = 500, actorAuthId = null } = {}) {
+export async function listCarReports({ status = 'all', limit = 500, summary = false, actorAuthId = null } = {}) {
   let callerSiteId = null
   if (actorAuthId) {
-    const profile = await getUserProfileByAuthId(actorAuthId)
-    if (profile && !isAdminRole(profile.role_name) && profile.site_id) {
+    const { profile, roleName } = await fetchUserRoleAndPermissions(actorAuthId)
+    if (profile && !isAdminRole(roleName) && profile.site_id) {
       callerSiteId = profile.site_id
     }
   }
@@ -604,6 +605,12 @@ export async function listCarReports({ status = 'all', limit = 500, actorAuthId 
     return q.order(orderCol, { ascending: false }).limit(safeLimit)
   }
 
+  const selectSummary = [
+    'id', 'reference_no', 'status', 'created_at', 'type_of_nonconformance',
+    'others', 'product_material_name', 'control_no', 'details_of_nonconformance',
+    'requesting_department', 'responsible_department', 'recipient', 'site_id'
+  ].join(', ')
+
   const selectNoEmbedding = [
     'id', 'reference_no', 'requesting_department', 'responsible_department',
     'requestor', 'recipient', 'date', 'reason_reissue', 'no_reply',
@@ -620,13 +627,14 @@ export async function listCarReports({ status = 'all', limit = 500, actorAuthId 
     'audit_schedules(id, title, scheduled_date)'
   ].join(', ')
 
-  let res = await buildQuery(selectNoEmbedding)
+  let res = await buildQuery(summary ? selectSummary : selectNoEmbedding)
   if (res.error) {
     res = await buildQuery('*, audit_schedules(id, title, scheduled_date)')
   }
   if (res.error) throw res.error
 
-  return decryptRows(res.data || [], CAR_ENCRYPTED_FIELDS)
+  const fieldsToDecrypt = summary ? ['details_of_nonconformance'] : CAR_ENCRYPTED_FIELDS
+  return decryptRows(res.data || [], fieldsToDecrypt)
 }
 
 /**
@@ -647,8 +655,8 @@ export async function fetchCarReportById(carId, actorAuthId = null) {
   if (!data) return null
 
   if (actorAuthId) {
-    const profile = await getUserProfileByAuthId(actorAuthId)
-    if (profile && !isAdminRole(profile.role_name) && profile.site_id && data.site_id && String(profile.site_id) !== String(data.site_id)) {
+    const { profile, roleName } = await fetchUserRoleAndPermissions(actorAuthId)
+    if (profile && !isAdminRole(roleName) && profile.site_id && data.site_id && String(profile.site_id) !== String(data.site_id)) {
       const err = new Error('You do not have access to a CAR report from another site.')
       err.status = 403
       throw err

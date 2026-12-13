@@ -155,7 +155,7 @@ async function upsertCleanProductFromQddrDescription(rawDesc) {
  * Lists QDDR reports (with encrypted narrative fields decrypted) for the frontend.
  * Supports status: 'all' (non-deleted), 'active' (non-closed & non-deleted), 'closed', or 'deleted'.
  */
-export async function listQddrReports({ status = 'all', limit = 500, actorAuthId = null } = {}) {
+export async function listQddrReports({ status = 'all', limit = 500, summary = false, actorAuthId = null } = {}) {
   let callerSiteId = null
   if (actorAuthId) {
     const caller = await getCallerQddrProfile(actorAuthId)
@@ -185,6 +185,13 @@ export async function listQddrReports({ status = 'all', limit = 500, actorAuthId
     return q.order(orderCol, { ascending: false }).limit(safeLimit)
   }
 
+  const selectSummary = [
+    'id', 'reference_no', 'status', 'created_at', 'material_description', 'qty',
+    'reason_of_discrepancy', 'location', 'crushed_dented', 'holes_punctures',
+    'wet_leaked', 'open_carton', 'deformed_torn', 'opened_seal',
+    'no_label_broken_label', 'site_id'
+  ].join(', ')
+
   const selectNoEmbedding = [
     'id', 'reference_no', 'location', 'date', 'time', 'trucker_broker',
     'plate_number', 'container_number', 'po_reference', 'drwb_number',
@@ -200,13 +207,14 @@ export async function listQddrReports({ status = 'all', limit = 500, actorAuthId
     'trend_cluster_id', 'average_rating', 'ratings_count'
   ].join(', ')
 
-  let res = await buildQuery(selectNoEmbedding)
+  let res = await buildQuery(summary ? selectSummary : selectNoEmbedding)
   if (res.error) {
     res = await buildQuery('*')
   }
   if (res.error) throw res.error
 
-  return decryptRows(res.data || [], QDDR_ENCRYPTED_FIELDS)
+  const fieldsToDecrypt = summary ? ['reason_of_discrepancy'] : QDDR_ENCRYPTED_FIELDS
+  return decryptRows(res.data || [], fieldsToDecrypt)
 }
 
 export async function createQddrReport({ body, reportedByAuthId }) {

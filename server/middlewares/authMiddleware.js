@@ -3,6 +3,8 @@ import { getOrFetchAuthUser } from '../lib/authCache.js'
 
 export async function authMiddleware(req, res, next) {
   try {
+    if (req.user) return next()
+
     const authHeader = req.headers.authorization
     
     // Check if the header exists and starts with 'Bearer '

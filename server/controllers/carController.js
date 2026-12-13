@@ -5,9 +5,10 @@ import { safeCreateNotificationsForRoles } from '../lib/notificationHelper.js'
 
 export async function listCars(req, res, next) {
   const actorAuthId = getRequestActor(req)
-  const { status, limit } = req.query || {}
+  const { status, limit, summary } = req.query || {}
+  const isSummary = summary === 'true' || summary === '1'
   try {
-    const data = await listCarReports({ status, limit, actorAuthId })
+    const data = await listCarReports({ status, limit, summary: isSummary, actorAuthId })
     return res.json(data)
   } catch (err) {
     next(err)

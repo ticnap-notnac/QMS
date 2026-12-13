@@ -29,6 +29,7 @@ import dashboardRoutes from './routes/reports/dashboardRoutes.js'
 import { internalIntegrationRouter, externalApiRouter } from './routes/integrations/integrationRoutes.js'
 import { ensureIntegrationSchema } from './lib/ensureIntegrationSchema.js'
 import { authMiddleware } from './middlewares/authMiddleware.js'
+import { compressionMiddleware } from './middlewares/compressionMiddleware.js'
 import { errorHandler } from './middlewares/errorMiddleware.js'
 import { logClientError } from './controllers/logController.js'
 
@@ -80,6 +81,7 @@ const limiter = rateLimit({
 app.use(limiter)
 
 app.use(express.json({ limit: '15mb' }))
+app.use(compressionMiddleware)
 
 app.get('/api/health', (req, res) => res.status(200).json({ status: 'ok' }))
 
@@ -97,27 +99,30 @@ const clientErrorLimiter = rateLimit({
 })
 app.post('/api/logs/client-error', clientErrorLimiter, logClientError)
 
-app.use('/api/users', authMiddleware, userRoutes)
-app.use('/api/roles', authMiddleware, roleRoutes)
-app.use('/api/departments', authMiddleware, departmentRoutes)
-app.use('/api', authMiddleware, locationRoutes)
-app.use('/api', authMiddleware, productTypeRoutes)
-app.use('/api', authMiddleware, productRoutes)
-app.use('/api', authMiddleware, issueTypeRoutes)
-app.use('/api', authMiddleware, positionRoutes)
+// Apply authMiddleware once for all protected /api routes below
+app.use('/api', authMiddleware)
 
-app.use('/api/logs', authMiddleware, logRoutes)
+app.use('/api/users', userRoutes)
+app.use('/api/roles', roleRoutes)
+app.use('/api/departments', departmentRoutes)
+app.use('/api', locationRoutes)
+app.use('/api', productTypeRoutes)
+app.use('/api', productRoutes)
+app.use('/api', issueTypeRoutes)
+app.use('/api', positionRoutes)
+
+app.use('/api/logs', logRoutes)
 if (process.env.NODE_ENV !== 'production') {
-  app.use('/api/debug', authMiddleware, debugRoutes)
+  app.use('/api/debug', debugRoutes)
 }
-app.use('/api/suggestions', authMiddleware, suggestionRoutes)
-app.use('/api', authMiddleware, carRoutes)
-app.use('/api', authMiddleware, qddrRoutes)
-app.use('/api/compliance', authMiddleware, complianceRoutes)
-app.use('/api', authMiddleware, siteRoutes)
-app.use('/api', authMiddleware, auditChecklistRoutes)
-app.use('/api/notifications', authMiddleware, notificationRoutes)
-app.use('/api/dashboard', authMiddleware, dashboardRoutes)
+app.use('/api/suggestions', suggestionRoutes)
+app.use('/api', carRoutes)
+app.use('/api', qddrRoutes)
+app.use('/api/compliance', complianceRoutes)
+app.use('/api', siteRoutes)
+app.use('/api', auditChecklistRoutes)
+app.use('/api/notifications', notificationRoutes)
+app.use('/api/dashboard', dashboardRoutes)
 app.use('/api/integrations', internalIntegrationRouter)
 
 // Ensure integration tables exist on boot in the background
