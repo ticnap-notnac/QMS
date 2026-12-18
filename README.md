@@ -13,7 +13,7 @@ A full-stack **Quality Management System (QMS)** built for ISO 9001 compliance, 
 | **Database & Auth** | Supabase (PostgreSQL + `pgvector` + Row Level Security + Auth + Storage + Realtime) |
 | **Background Jobs** | `pg-boss` (PostgreSQL-backed job queue for async CBR & AI tasks) |
 | **AI & Analytics** | Google Gemini (`gemini-2.5-flash-lite` + embeddings via `pgvector`) with offline Jaccard & heuristic fallbacks |
-| **Email Dispatch** | Resend, Brevo, and Nodemailer (SMTP) |
+| **Email Dispatch** | Resend and Nodemailer (SMTP) |
 | **Testing & Quality** | Vitest 4, Supertest, Testing Library, ESLint 10, custom secret scanner (`npm run check:secrets`) |
 | **Deployment** | Frontend on **Vercel** (`vercel.json`), Backend on **Render** (`server/`), or containerized via **Docker Compose** |
 
@@ -47,7 +47,7 @@ Create `.env` (project root) and `server/.env` (backend). Both files are ignored
 | `NODE_ENV` | **Prod** | Set to `production` in deployment (enforces strict CORS, disables dev/demo routes, requires `DB_ENCRYPTION_KEY`) |
 | `GEMINI_API_KEY` | Recommended | Google Gemini API key for CBR embeddings, pallet label scanning, and photo-driven discrepancy synthesis |
 | `DATABASE_URL` / `PG_BOSS_DATABASE_URL` | Optional | PostgreSQL connection string for `pg-boss` background queues |
-| `RESEND_API_KEY` / `BREVO_API_KEY` / `SMTP_*` | Optional | Email provider credentials for automated user credential & QDDR closure notifications |
+| `RESEND_API_KEY` / `SMTP_*` | Optional | Email provider credentials for automated user credential & QDDR closure notifications |
 | `PORT` | Optional | Express port (defaults to `3000`) |
 
 > [!IMPORTANT]

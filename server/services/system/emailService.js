@@ -44,9 +44,8 @@ function getResendClient() {
 /**
  * Universal email dispatcher:
  * 1. Uses Resend (HTTPS port 443) if RESEND_API_KEY is configured.
- * 2. Uses Brevo REST API (HTTPS port 443) if BREVO_API_KEY is configured.
- * 3. Uses Nodemailer SMTP (supports 465, 587, 2525) if SMTP_USER & SMTP_PASS are configured.
- * 4. Falls back to mock email in console if none is configured.
+ * 2. Uses Nodemailer SMTP (supports 465, 587, 2525) if SMTP_USER & SMTP_PASS are configured.
+ * 3. Falls back to mock email in console if none is configured.
  */
 async function dispatchEmail({ to, subject, html, text, fromTitle = 'ResQ System' }) {
   if (!to) {
@@ -82,42 +81,7 @@ async function dispatchEmail({ to, subject, html, text, fromTitle = 'ResQ System
     return data
   }
 
-  // 2. Brevo REST API (Standard HTTPS port 443)
-  if (process.env.BREVO_API_KEY) {
-    const senderEmail = process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || 'resq@gmail.com'
-    console.log(`[Email Dispatcher] Sending via Brevo to ${cleanTo} from ${senderEmail}`)
-
-    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'api-key': String(process.env.BREVO_API_KEY).trim(),
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify({
-        sender: {
-          name: fromTitle || 'ResQ System',
-          email: String(senderEmail).trim(),
-        },
-        to: [{ email: cleanTo }],
-        subject,
-        htmlContent: html,
-        textContent: text,
-      }),
-    })
-
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      console.error('[Email Dispatcher] Brevo API Error:', data)
-      throw new Error(`Brevo API error (${res.status}): ${data.message || JSON.stringify(data)}`)
-    }
-
-    console.log(`[Email Dispatcher] Successfully sent via Brevo [MessageId: ${data.messageId}]`)
-    logger.info(`Email sent successfully via Brevo to ${cleanTo} [MessageId: ${data.messageId}]`)
-    return data
-  }
-
-  // 3. Nodemailer SMTP (supports port 2525, 465, 587)
+  // 2. Nodemailer SMTP (supports port 2525, 465, 587)
   const activeTransporter = getTransporter()
   if (activeTransporter) {
     const fromAddress = process.env.SMTP_FROM || `"${fromTitle}" <${process.env.SMTP_USER}>`
