@@ -300,9 +300,13 @@ export default function DCCFolderContent({
   const handleShareClick = () => {
     if (!selectedDocument) return
     const textToCopy = `${selectedDocument.reference_no || selectedDocument.title} (${selectedDocument._type})`
+    if (!navigator.clipboard?.writeText) return
     navigator.clipboard.writeText(textToCopy)
-    setShareSuccess(true)
-    setTimeout(() => setShareSuccess(false), 2000)
+      .then(() => {
+        setShareSuccess(true)
+        setTimeout(() => setShareSuccess(false), 2000)
+      })
+      .catch(() => {})
   }
 
   const handleDownloadPDF = async (report, type) => {
@@ -698,17 +702,20 @@ export default function DCCFolderContent({
         ? onCloseTaskFolder
         : onCloseFolder
 
-  // Calculate file properties for the mockup design
+  // Calculate file properties for the details pane
   const getFileProperties = (doc) => {
     if (!doc) return {}
     const createdDate = doc.created_at || doc.occurrence_date || doc.scheduled_date || 'N/A'
     const formattedDate = createdDate !== 'N/A' ? new Date(createdDate).toLocaleDateString() : 'N/A'
+    const folderPath = selectedFolder?.id === 'recycle_bin'
+      ? `/DCC/Recycle Bin/${doc._type}`
+      : `/DCC/Task Reports/${doc._type}`
     
     return {
       type: doc._type + ' File',
-      location: `/DCC/Task Reports/${doc._type}`,
+      location: folderPath,
       modified: formattedDate,
-      size: '42 KB'
+      size: '—'
     }
   }
 
@@ -2195,11 +2202,12 @@ function highlightText(text, highlight) {
   if (!highlight || !highlight.trim()) return text
   
   const cleanHighlight = highlight.trim()
-  const regex = new RegExp(`(${cleanHighlight.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi')
+  const lowerHighlight = cleanHighlight.toLowerCase()
+  const regex = new RegExp(`(${cleanHighlight.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi')
   const parts = String(text).split(regex)
   
   return parts.map((part, index) => 
-    regex.test(part) 
+    part.toLowerCase() === lowerHighlight
       ? <mark key={index} style={{ backgroundColor: '#fef08a', color: '#0f172a', padding: '0 2px', borderRadius: '2px' }}>{part}</mark>
       : part
   )

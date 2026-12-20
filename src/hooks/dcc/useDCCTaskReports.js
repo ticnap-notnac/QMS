@@ -130,7 +130,7 @@ export function useDCCTaskReports({ carDetails } = {}) {
           schedule_id: run.schedule_id,
           title: sched?.title || 'Unnamed Audit',
           standard_name: std ? `${std.name} (${std.version})` : 'Unknown Standard',
-          auditor_name: aud ? `${aud.first_name} ${aud.last_name}` : 'Unknown Auditor',
+          auditor_name: aud ? ([aud.first_name, aud.last_name].filter(Boolean).join(' ') || 'Unknown Auditor') : 'Unknown Auditor',
           started_at: run.started_at,
           completed_at: run.completed_at,
           statusText,
@@ -167,7 +167,7 @@ export function useDCCTaskReports({ carDetails } = {}) {
         return {
           ...schedule,
           standard_name: std ? `${std.name} (${std.version})` : 'Unknown Standard',
-          auditor_name: aud ? `${aud.first_name} ${aud.last_name}` : 'Unknown Auditor'
+          auditor_name: aud ? ([aud.first_name, aud.last_name].filter(Boolean).join(' ') || 'Unknown Auditor') : 'Unknown Auditor'
         }
       })
 

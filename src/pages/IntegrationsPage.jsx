@@ -76,6 +76,30 @@ const SAMPLE_SU_PRESETS = [
   }
 ]
 
+function splitCsvLine(line) {
+  const result = []
+  let current = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"'
+        i += 1
+      } else {
+        inQuotes = !inQuotes
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim())
+      current = ''
+    } else {
+      current += ch
+    }
+  }
+  result.push(current.trim())
+  return result
+}
+
 function parseCsvManifest(csvText) {
   const lines = String(csvText || '')
     .split(/\r?\n/)
@@ -83,9 +107,9 @@ function parseCsvManifest(csvText) {
     .filter(Boolean)
   if (lines.length < 2) return []
 
-  const headers = lines[0].split(',').map((h) => h.replace(/^"|"$/g, '').trim())
+  const headers = splitCsvLine(lines[0]).map((h) => h.replace(/^"|"$/g, '').trim())
   return lines.slice(1).map((line) => {
-    const values = line.split(',').map((v) => v.replace(/^"|"$/g, '').trim())
+    const values = splitCsvLine(line).map((v) => v.replace(/^"|"$/g, '').trim())
     const obj = {}
     headers.forEach((h, idx) => {
       obj[h] = values[idx] ?? ''
@@ -137,7 +161,7 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
         fetchWebhooks().catch(() => []),
         fetchSyncedInventoryRecords().catch(() => []),
         fetchIntegrationLogs(40).catch(() => []),
-        request('/qddr?status=closed&limit=100').catch(() => [])
+        request('/qddr?status=closed&limit=500').catch(() => [])
       ])
       setApiKeys(keysRes)
       setWebhooks(whRes)
@@ -163,6 +187,10 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
     e.preventDefault()
     if (!keyName.trim()) {
       setToast({ message: 'Please enter a name for the API key.', type: 'error' })
+      return
+    }
+    if (!Array.isArray(keyScopes) || keyScopes.length === 0) {
+      setToast({ message: 'Please select at least one scope for the API key.', type: 'error' })
       return
     }
     try {
@@ -198,12 +226,28 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
   }
 
   const handleDeleteKey = async (id) => {
+    if (!window.confirm('Permanently delete this API key? External systems using it will immediately lose access.')) {
+      return
+    }
     try {
       await removeApiKey(id)
       setToast({ message: 'API key permanently removed.', type: 'success' })
       loadAllIntegrationData()
     } catch (err) {
       setToast({ message: err.message || 'Could not delete API key.', type: 'error' })
+    }
+  }
+
+  const handleDeleteWebhook = async (id) => {
+    if (!window.confirm('Permanently delete this outbound webhook?')) {
+      return
+    }
+    try {
+      await removeWebhookConfig(id)
+      setToast({ message: 'Outbound webhook permanently removed.', type: 'success' })
+      loadAllIntegrationData()
+    } catch (err) {
+      setToast({ message: err.message || 'Could not delete webhook.', type: 'error' })
     }
   }
 
@@ -275,8 +319,9 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
 
     try {
       const text = await file.text()
+      const isJsonFile = file.name.toLowerCase().endsWith('.json')
       let items = []
-      if (file.name.toLowerCase().endsWith('.json')) {
+      if (isJsonFile) {
         const parsed = JSON.parse(text)
         items = Array.isArray(parsed) ? parsed : (parsed.items || parsed.records || [parsed])
       } else {
@@ -288,7 +333,7 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
         return
       }
 
-      const res = await importInventoryRecordsBatch(items, 'csv_import')
+      const res = await importInventoryRecordsBatch(items, isJsonFile ? 'json_import' : 'csv_import')
       setToast({
         message: `Imported ${res?.count || items.length} SU inventory record(s) for QDDR label autofill!`,
         type: 'success'
@@ -533,9 +578,18 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
                         <button
                           type="button"
                           onClick={() => {
+                            if (!navigator.clipboard?.writeText) {
+                              setToast({ message: 'Clipboard access is unavailable. Please copy the key manually.', type: 'error' })
+                              return
+                            }
                             navigator.clipboard.writeText(newlyCreatedKey.raw_key)
-                            setCopiedKey(true)
-                            setTimeout(() => setCopiedKey(false), 2000)
+                              .then(() => {
+                                setCopiedKey(true)
+                                setTimeout(() => setCopiedKey(false), 2000)
+                              })
+                              .catch(() => {
+                                setToast({ message: 'Could not copy to clipboard. Please copy the key manually.', type: 'error' })
+                              })
                           }}
                           style={{
                             display: 'inline-flex',
@@ -863,10 +917,7 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={async () => {
-                                      await removeWebhookConfig(w.id)
-                                      loadAllIntegrationData()
-                                    }}
+                                    onClick={() => handleDeleteWebhook(w.id)}
                                     className="btn-action-icon-danger"
                                   >
                                     <Trash2 size={14} />

@@ -216,7 +216,11 @@ export default function useISOStandardsLogic({ userName }) {
       if (error) throw new Error(error.message)
       
       setEditingClause(null)
-      setClauses(current => current.map(c => c.id === id ? { ...c, ...updates } : c))
+      setClauses(current =>
+        current
+          .map(c => c.id === id ? { ...c, ...updates } : c)
+          .sort((a, b) => String(a.clause_number || '').localeCompare(String(b.clause_number || ''), undefined, { numeric: true }))
+      )
       setToast({ message: 'Clause updated successfully.', type: 'success' })
       await logIsoActivity('UPDATE_ISO_CLAUSE', { id, updates })
     } catch (err) {
@@ -390,24 +394,65 @@ export default function useISOStandardsLogic({ userName }) {
     setSavingClause(true)
     try {
       const groupId = await ensureClauseGroup(selectedStandardId)
-      const payload = parsedRows.map((row) => ({
-        id: crypto.randomUUID(),
-        group_id: groupId,
-        clause_number: row.clause_number,
-        title: row.title,
-        description: null,
-        is_active: true,
-      }))
-      const { data, error } = await supabase
+      const { data: existingClauses, error: fetchExistingErr } = await supabase
         .from('iso_clauses')
-        .upsert(payload, { onConflict: 'id' })
-        .select('id')
-      if (error) throw new Error(error.message)
-      const savedCount = data?.length || payload.length
+        .select('id, clause_number')
+        .eq('group_id', groupId)
+      if (fetchExistingErr) throw new Error(fetchExistingErr.message)
+
+      const existingIdByNumber = new Map(
+        (existingClauses || []).map((c) => [String(c.clause_number || '').trim().toLowerCase(), c.id])
+      )
+
+      const toUpdate = []
+      const toInsert = []
+      const seenNumbers = new Set()
+      for (const row of parsedRows) {
+        const key = row.clause_number.trim().toLowerCase()
+        if (seenNumbers.has(key)) continue
+        seenNumbers.add(key)
+        const existingId = existingIdByNumber.get(key)
+        if (existingId) {
+          toUpdate.push({
+            id: existingId,
+            group_id: groupId,
+            clause_number: row.clause_number,
+            title: row.title,
+            is_active: true,
+          })
+        } else {
+          toInsert.push({
+            group_id: groupId,
+            clause_number: row.clause_number,
+            title: row.title,
+            description: null,
+            is_active: true,
+          })
+        }
+      }
+
+      let savedCount = 0
+      if (toUpdate.length > 0) {
+        const { data: updatedRows, error: updErr } = await supabase
+          .from('iso_clauses')
+          .upsert(toUpdate, { onConflict: 'id' })
+          .select('id')
+        if (updErr) throw new Error(updErr.message)
+        savedCount += updatedRows?.length || toUpdate.length
+      }
+      if (toInsert.length > 0) {
+        const { data: insertedRows, error: insErr } = await supabase
+          .from('iso_clauses')
+          .insert(toInsert)
+          .select('id')
+        if (insErr) throw new Error(insErr.message)
+        savedCount += insertedRows?.length || toInsert.length
+      }
+
       await logIsoActivity('iso_clause_bulk_create', {
         standardId: selectedStandardId,
         count: savedCount,
-        clauses: payload.map((row) => ({ clauseNumber: row.clause_number, title: row.title })),
+        clauses: parsedRows.map((row) => ({ clauseNumber: row.clause_number, title: row.title })),
       })
       setBulkPaste('')
       setBulkSavedCount(savedCount)
