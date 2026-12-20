@@ -246,18 +246,24 @@ export async function fetchRecurringTrends({ type = 'all', days = 14, siteId = n
 
   const clusterIds = clusters.map(c => c.id)
 
-  const [carsRes, qddrsRes] = await Promise.all([
-    supabase
-      .from('car_reports')
-      .select('id, reference_no, details_of_nonconformance, created_at, status, site_id, trend_cluster_id')
-      .neq('status', 'deleted')
-      .in('trend_cluster_id', clusterIds),
-    supabase
-      .from('qddr_reports')
-      .select('id, reference_no, reason_of_discrepancy, material_description, brand_supplier, created_at, status, site_id, trend_cluster_id')
-      .neq('status', 'deleted')
-      .in('trend_cluster_id', clusterIds)
-  ])
+  let carsQuery = supabase
+    .from('car_reports')
+    .select('id, reference_no, details_of_nonconformance, created_at, status, site_id, trend_cluster_id')
+    .neq('status', 'deleted')
+    .in('trend_cluster_id', clusterIds)
+
+  let qddrsQuery = supabase
+    .from('qddr_reports')
+    .select('id, reference_no, reason_of_discrepancy, material_description, brand_supplier, created_at, status, site_id, trend_cluster_id')
+    .neq('status', 'deleted')
+    .in('trend_cluster_id', clusterIds)
+
+  if (siteId) {
+    carsQuery = carsQuery.eq('site_id', siteId)
+    qddrsQuery = qddrsQuery.eq('site_id', siteId)
+  }
+
+  const [carsRes, qddrsRes] = await Promise.all([carsQuery, qddrsQuery])
 
   const cars = decryptRows(carsRes.data || [], CAR_ENCRYPTED_FIELDS)
   const qddrs = decryptRows(qddrsRes.data || [], QDDR_ENCRYPTED_FIELDS)

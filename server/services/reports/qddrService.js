@@ -1013,7 +1013,7 @@ export async function rateQddrReport({ qddrId, rating, actorAuthId }) {
 
   const { data: existing, error: findError } = await supabase
     .from('qddr_reports')
-    .select('id, reference_no, status')
+    .select('id, reference_no, status, site_id')
     .eq('id', qddrId)
     .maybeSingle()
 
@@ -1021,6 +1021,13 @@ export async function rateQddrReport({ qddrId, rating, actorAuthId }) {
   if (!existing) {
     const err = new Error('QDDR report not found.')
     err.status = 404
+    throw err
+  }
+
+  const caller = await getCallerQddrProfile(actorAuthId)
+  if (caller && !isAdminRole(caller.role_name) && caller.site_id && existing.site_id && String(caller.site_id) !== String(existing.site_id)) {
+    const err = new Error('You can only rate QDDRs belonging to your assigned site.')
+    err.status = 403
     throw err
   }
 

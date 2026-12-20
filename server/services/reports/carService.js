@@ -42,6 +42,17 @@ function isAdminRole(roleName) {
   )
 }
 
+export async function assertSameSiteOrAdmin(actorAuthId, targetSiteId, actionDescription = 'modify CARs') {
+  if (!actorAuthId || !targetSiteId) return
+  const { profile, roleName } = await fetchUserRoleAndPermissions(actorAuthId)
+  if (!profile || isAdminRole(roleName)) return
+  if (profile.site_id && String(profile.site_id) !== String(targetSiteId)) {
+    const err = new Error(`You can only ${actionDescription} belonging to your assigned site.`)
+    err.status = 403
+    throw err
+  }
+}
+
 function isPrivilegedCarVerifier(roleName, permissions = null) {
   const norm = normalizeRole(roleName)
   if (isAdminRole(norm) || ['qa officer', 'auditor', 'quality assurance'].includes(norm)) {
@@ -373,6 +384,8 @@ export async function submitCapaReport({ carId, rootCauseAnalysis, correctiveAct
     err.status = 404
     throw err
   }
+
+  await assertSameSiteOrAdmin(actorAuthId, existing.site_id, 'submit CAPA plans for CARs')
 
   if (String(existing.status || '').toLowerCase() === CAR_STATUS.CLOSED) {
     const err = new Error('Cannot submit a CAPA plan for a closed CAR report.')
@@ -710,6 +723,21 @@ export async function fetchLinkedCarsForClauses(clauseIds) {
  * @returns {Promise<{data: Object}>}
  */
 export async function softDeleteCarReport({ carId, actorAuthId }) {
+  const { data: existing, error: findErr } = await supabase
+    .from('car_reports')
+    .select('id, site_id')
+    .eq('id', carId)
+    .maybeSingle()
+
+  if (findErr) throw findErr
+  if (!existing) {
+    const err = new Error('CAR report not found.')
+    err.status = 404
+    throw err
+  }
+
+  await assertSameSiteOrAdmin(actorAuthId, existing.site_id, 'delete CARs')
+
   const { data, error } = await supabase
     .from('car_reports')
     .update({
@@ -759,6 +787,8 @@ export async function restoreCarReport({ carId, actorAuthId }) {
     throw err
   }
 
+  await assertSameSiteOrAdmin(actorAuthId, existing.site_id, 'restore CARs')
+
   let restoredStatus = CAR_STATUS.OPEN
   if (existing.verification_date && existing.verified_by) {
     restoredStatus = CAR_STATUS.CLOSED
@@ -802,6 +832,21 @@ export async function restoreCarReport({ carId, actorAuthId }) {
  * @returns {Promise<{data: Object}>}
  */
 export async function permanentDeleteCarReport({ carId, actorAuthId }) {
+  const { data: existing, error: findErr } = await supabase
+    .from('car_reports')
+    .select('id, site_id')
+    .eq('id', carId)
+    .maybeSingle()
+
+  if (findErr) throw findErr
+  if (!existing) {
+    const err = new Error('CAR report not found.')
+    err.status = 404
+    throw err
+  }
+
+  await assertSameSiteOrAdmin(actorAuthId, existing.site_id, 'permanently delete CARs')
+
   await supabase.from('car_clause_links').delete().eq('car_report_id', carId)
 
   const { data, error } = await supabase
@@ -838,6 +883,21 @@ export async function permanentDeleteCarReport({ carId, actorAuthId }) {
  * @returns {Promise<{data: Object}>}
  */
 export async function updateCarReport({ carId, body = {}, actorAuthId }) {
+  const { data: existingCar, error: existingErr } = await supabase
+    .from('car_reports')
+    .select('id, status, site_id')
+    .eq('id', carId)
+    .maybeSingle()
+
+  if (existingErr) throw existingErr
+  if (!existingCar) {
+    const err = new Error('CAR report not found.')
+    err.status = 404
+    throw err
+  }
+
+  await assertSameSiteOrAdmin(actorAuthId, existingCar.site_id, 'edit CARs')
+
   const payload = {}
 
   const stringOrNullKeys = [
@@ -918,12 +978,6 @@ export async function updateCarReport({ carId, body = {}, actorAuthId }) {
 
   // If CAPA plan is provided on an open CAR, transition to under_verification
   if (payload.root_cause_analysis && payload.corrective_action && payload.preventive_action) {
-    const { data: existingCar } = await supabase
-      .from('car_reports')
-      .select('id, status')
-      .eq('id', carId)
-      .maybeSingle()
-
     if (existingCar && String(existingCar.status || '').toLowerCase() === CAR_STATUS.OPEN) {
       payload.status = CAR_STATUS.UNDER_VERIFICATION
       payload.capa_submitted_at = new Date().toISOString()
@@ -1122,7 +1176,7 @@ export async function rateCarReport({ carId, rating, actorAuthId }) {
 
   const { data: existing, error: findError } = await supabase
     .from('car_reports')
-    .select('id, reference_no, status')
+    .select('id, reference_no, status, site_id')
     .eq('id', carId)
     .maybeSingle()
 
@@ -1132,6 +1186,8 @@ export async function rateCarReport({ carId, rating, actorAuthId }) {
     err.status = 404
     throw err
   }
+
+  await assertSameSiteOrAdmin(actorAuthId, existing.site_id, 'rate CARs')
 
   if (String(existing.status || '').toLowerCase() !== CAR_STATUS.CLOSED) {
     const err = new Error('Only closed CAR reports can be rated.')

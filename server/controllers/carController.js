@@ -1,4 +1,6 @@
 import { getRequestActor } from '../lib/requestUtils.js'
+import { fetchUserRoleAndPermissions } from '../middlewares/roleMiddleware.js'
+import { isAdminRole } from '../utils/roleUtils.js'
 import { writeAudit } from '../lib/audit.js'
 import { createCarReport, submitCapaReport, verifyCarEffectiveness, fetchCarsForClause, fetchCarReportById, listCarReports } from '../services/reports/carService.js'
 import { safeCreateNotificationsForRoles } from '../lib/notificationHelper.js'
@@ -155,8 +157,16 @@ export async function deleteCar(req, res, next) {
 export async function getCarRecurringTrends(req, res, next) {
   try {
     const { days = 14 } = req.query
+    const actorAuthId = getRequestActor(req)
+    let siteId = null
+    if (actorAuthId) {
+      const { profile, roleName } = await fetchUserRoleAndPermissions(actorAuthId)
+      if (profile && !isAdminRole(roleName) && profile.site_id) {
+        siteId = profile.site_id
+      }
+    }
     const { fetchRecurringTrends } = await import('../services/ai/trendClusteringService.js')
-    const clusters = await fetchRecurringTrends({ type: 'CAR', days: Number(days) })
+    const clusters = await fetchRecurringTrends({ type: 'CAR', days: Number(days), siteId })
     return res.json(clusters.map(c => c.reports))
   } catch (err) {
     next(err)
