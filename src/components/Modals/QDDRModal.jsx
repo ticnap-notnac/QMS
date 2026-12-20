@@ -88,10 +88,19 @@ function QDDRModal({
           setCameraError('Camera access is not supported in this browser. Please use "Upload Barcode / Label Image".')
           return
         }
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        })
+        let stream
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          })
+        } catch (constraintErr) {
+          if (constraintErr?.name === 'OverconstrainedError' || constraintErr?.name === 'NotFoundError') {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+          } else {
+            throw constraintErr
+          }
+        }
         if (cancelled) {
           stream.getTracks().forEach(t => t.stop())
           return
