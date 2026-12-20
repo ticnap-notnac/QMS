@@ -741,13 +741,15 @@ export default function DCCReportDetailsModal({ isOpen, onClose, document, onDow
         </div>
       </div>
 
-      {/* Lightbox Modal */}
+      {/* Lightbox Modal (images only) */}
       <ImageLightboxModal
         isOpen={lightboxIndex !== null}
         onClose={() => setLightboxIndex(null)}
-        images={document.evidence_urls}
+        images={(Array.isArray(document.evidence_urls) ? document.evidence_urls : []).filter(
+          (url) => !/\.(pdf|doc|docx)(\?|$)/i.test(String(url || ''))
+        )}
         initialIndex={lightboxIndex ?? 0}
-        title={document.control_no || document.id}
+        title={document.reference_no || document.control_no || document.id}
       />
     </div>
   )

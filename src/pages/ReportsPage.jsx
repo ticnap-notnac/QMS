@@ -71,11 +71,11 @@ export default function ReportsPage({
     ? rights.includes('rate_reports')
     : ['qa officer', 'team leader'].includes(normalizedRole))
 
-  const availableTabs = [
+  const availableTabs = useMemo(() => [
     ...(canAccessCar ? ['car'] : []),
     ...(canAccessQddr ? ['qddr'] : []),
     'my_reports'
-  ]
+  ], [canAccessCar, canAccessQddr])
 
   useEffect(() => {
     if (availableTabs.length > 0 && !availableTabs.includes(logic.activeTab)) {

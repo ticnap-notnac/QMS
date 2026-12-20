@@ -67,6 +67,13 @@ function QDDRModal({
     }
   }
 
+  const scanningLabelRef = useRef(scanningLabel)
+  const handleScanLabelRef = useRef(handleScanLabel)
+  useEffect(() => {
+    scanningLabelRef.current = scanningLabel
+    handleScanLabelRef.current = handleScanLabel
+  }, [scanningLabel, handleScanLabel])
+
   useEffect(() => {
     if (!isOpen || !isScannerOpen) {
       stopCamera()
@@ -100,7 +107,7 @@ function QDDRModal({
           try {
             const detector = new window.BarcodeDetector()
             scanIntervalRef.current = setInterval(async () => {
-              if (!videoRef.current || videoRef.current.readyState < 2 || scanningLabel) return
+              if (!videoRef.current || videoRef.current.readyState < 2 || scanningLabelRef.current) return
               try {
                 const barcodes = await detector.detect(videoRef.current)
                 if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
@@ -113,8 +120,8 @@ function QDDRModal({
                   const frameDataUrl = canvas.toDataURL('image/jpeg', 0.85)
                   setIsScannerOpen(false)
                   stopCamera()
-                  if (handleScanLabel) {
-                    await handleScanLabel({ imageFileOrDataUrl: frameDataUrl, rawBarcode: detectedValue })
+                  if (handleScanLabelRef.current) {
+                    await handleScanLabelRef.current({ imageFileOrDataUrl: frameDataUrl, rawBarcode: detectedValue })
                   }
                 }
               } catch {

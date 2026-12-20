@@ -1,7 +1,9 @@
 import { Bell, CheckCheck, Clock3, X } from 'lucide-react'
 import { useState } from 'react'
 import StarRating from '../UI/StarRating'
-import { rateReport } from '@/services/ncrService'
+import { rateCarReport } from '@/services/carService'
+import { rateQddrReport } from '@/services/qddrService'
+import { getCurrentAuthId } from '@/services/authService'
 
 function formatNotificationDate(value) {
   if (!value) return ''
@@ -40,7 +42,13 @@ export default function NotificationPanel({
     setRatingError(null)
     setSubmittingRatingId(notification.id)
     try {
-      await rateReport(notification.report_id, ratingValue)
+      const authId = await getCurrentAuthId()
+      const title = String(notification.title || '').toUpperCase()
+      if (title.includes('QDDR')) {
+        await rateQddrReport(notification.report_id, ratingValue, authId)
+      } else {
+        await rateCarReport(notification.report_id, ratingValue, authId)
+      }
       // Once rating is successfully submitted, automatically dismiss the notification
       onMarkOneAsRead(notification.id)
     } catch (err) {

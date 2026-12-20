@@ -368,7 +368,15 @@ export function useReportsLogic({ currentUserId, userRole, userPermissions, auth
     const isStandardUser = !isCrossDepartmentRole
     const activeDeptFilterId = formState.reportFilters.departmentId
     const currentUserObj = (dataState.users || []).find(u => Number(u.id) === Number(currentUserId))
-    const currentUserName = String(currentUserObj?.label || '').split(/\s+[—–-]\s+/)[0].trim().toLowerCase()
+    const rawUserLabel = currentUserObj
+      ? (
+          currentUserObj.label ||
+          `${currentUserObj.first_name || ''} ${currentUserObj.last_name || ''}`.trim() ||
+          currentUserObj.user_name ||
+          ''
+        )
+      : ''
+    const currentUserName = String(rawUserLabel).split(/\s+[—–-]\s+/)[0].trim().toLowerCase()
 
     // 1. CAR department scoping & filtering
     let filteredCars = rawCarReports
@@ -453,16 +461,18 @@ export function useReportsLogic({ currentUserId, userRole, userPermissions, auth
         ) {
           return true
         }
-        if (userDeptName && q.issuing_department) {
-          return q.issuing_department.toLowerCase() === userDeptName
+        const qddrDeptOrLoc = String(q.issuing_department || q.location || '').trim().toLowerCase()
+        if (userDeptName && qddrDeptOrLoc) {
+          return qddrDeptOrLoc === userDeptName || qddrDeptOrLoc.includes(userDeptName)
         }
         return false
       })
     } else if (activeDeptFilterId) {
       const filterDeptName = dataState.departmentNameById.get(String(activeDeptFilterId))?.toLowerCase()
       filteredQddrs = filteredQddrs.filter(q => {
-        if (filterDeptName && q.issuing_department) {
-          return q.issuing_department.toLowerCase() === filterDeptName
+        const qddrDeptOrLoc = String(q.issuing_department || q.location || '').trim().toLowerCase()
+        if (filterDeptName && qddrDeptOrLoc) {
+          return qddrDeptOrLoc === filterDeptName || qddrDeptOrLoc.includes(filterDeptName)
         }
         return false
       })
@@ -525,32 +535,43 @@ export function useReportsLogic({ currentUserId, userRole, userPermissions, auth
     }
   }, [currentAuthId, refreshCarAndQddrLists])
 
-  // Auto-open CAR details when navigated via ?openCar=<id>
+  // Auto-open CAR/QDDR details when navigated via ?openCar=<id>, ?openRating=<id>, or ?openQddr=<id>
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const openCarId = params.get('openCar')
-    if (!openCarId) return
+    const openCarId = params.get('openCar') || params.get('openRating')
+    const openQddrId = params.get('openQddr')
+    if (!openCarId && !openQddrId) return
 
-    const loadCar = async () => {
-      let carObj = (carReports || []).find((car) => String(car.id) === String(openCarId)) || null
+    const loadTarget = async () => {
+      if (openCarId) {
+        let carObj = (carReports || []).find((car) => String(car.id) === String(openCarId)) || null
 
-      if (!carObj && currentAuthId) {
-        try {
-          carObj = await fetchCarReportById(openCarId, currentAuthId)
-        } catch (err) {
-          console.warn('Failed to load CAR by ID from API:', err)
+        if (!carObj && currentAuthId) {
+          try {
+            carObj = await fetchCarReportById(openCarId, currentAuthId)
+          } catch (err) {
+            console.warn('Failed to load CAR by ID from API:', err)
+          }
         }
-      }
 
-      if (carObj) {
-        carDetails.openCarDetails(carObj)
-        window.history.replaceState({}, document.title, window.location.pathname)
+        if (carObj) {
+          carDetails.openCarDetails(carObj)
+          window.history.replaceState({}, document.title, window.location.pathname)
+        }
+      } else if (openQddrId) {
+        const qddrObj = (qddrReports || []).find((q) => String(q.id) === String(openQddrId)) || null
+        if (qddrObj) {
+          setActiveTab('qddr')
+          setSelectedQddr(qddrObj)
+          setIsQddrDetailsOpen(true)
+          window.history.replaceState({}, document.title, window.location.pathname)
+        }
       }
     }
 
-    const timer = setTimeout(loadCar, 300)
+    const timer = setTimeout(loadTarget, 300)
     return () => clearTimeout(timer)
-  }, [carReports, carDetails, currentAuthId])
+  }, [carReports, qddrReports, carDetails, currentAuthId])
 
   // ── Filter Handlers ────────────────────────────────────────────────────────
   const handleFilterApply = async (filters) => {
@@ -805,9 +826,13 @@ export function useReportsLogic({ currentUserId, userRole, userPermissions, auth
         average_rating: res?.average_rating ?? rating,
         ratings_count: res?.ratings_count ?? 1
       }
-      setRawCarReports(prev =>
-        prev.map(c => (Number(c.id) === Number(carId) ? { ...c, ...updatedFields } : c))
-      )
+      setRawCarReports(prev => {
+        const next = prev.map(c => (Number(c.id) === Number(carId) ? { ...c, ...updatedFields } : c))
+        if (Array.isArray(reportsMemoryCache.cars)) {
+          reportsMemoryCache.cars = next
+        }
+        return next
+      })
       if (carDetails.selectedCar && Number(carDetails.selectedCar.id) === Number(carId)) {
         carDetails.setSelectedCar(prev => (prev ? { ...prev, ...updatedFields } : prev))
       }
@@ -827,9 +852,13 @@ export function useReportsLogic({ currentUserId, userRole, userPermissions, auth
         average_rating: res?.average_rating ?? rating,
         ratings_count: res?.ratings_count ?? 1
       }
-      setRawQddrReports(prev =>
-        prev.map(q => (Number(q.id) === Number(qddrId) ? { ...q, ...updatedFields } : q))
-      )
+      setRawQddrReports(prev => {
+        const next = prev.map(q => (Number(q.id) === Number(qddrId) ? { ...q, ...updatedFields } : q))
+        if (Array.isArray(reportsMemoryCache.qddrs)) {
+          reportsMemoryCache.qddrs = next
+        }
+        return next
+      })
       if (selectedQddr && Number(selectedQddr.id) === Number(qddrId)) {
         setSelectedQddr(prev => (prev ? { ...prev, ...updatedFields } : prev))
       }

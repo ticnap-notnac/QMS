@@ -101,31 +101,10 @@ export default function QDDRDetailsModal({
         reportType: 'QDDR'
       })
 
-      let res = result;
+      let res = result
       if (result?.jobId) {
-        const { fetchJobStatus } = await import('../../services/suggestionService')
-        res = await new Promise((resolve, reject) => {
-          const maxRetries = 20;
-          let retries = 0;
-          const interval = setInterval(async () => {
-            try {
-              const status = await fetchJobStatus(result.jobId, result.queue)
-              if (status.state === 'completed') {
-                clearInterval(interval)
-                resolve(status.output)
-              } else if (status.state === 'failed' || status.state === 'cancelled') {
-                clearInterval(interval)
-                reject(new Error('Background job failed'))
-              }
-              if (++retries >= maxRetries) {
-                clearInterval(interval)
-                reject(new Error('Background job timeout'))
-              }
-            } catch (e) {
-              // ignore network errors
-            }
-          }, 3000)
-        })
+        const { pollCbrJob } = await import('../../services/suggestionService')
+        res = await pollCbrJob(result.jobId, result.queue, { maxRetries: 20, intervalMs: 3000 })
       }
       if (res?.suggestion) {
         setCorrectiveAction(res.suggestion)
@@ -758,13 +737,15 @@ export default function QDDRDetailsModal({
         </div>
       </div>
 
-      {/* Lightbox Modal */}
+      {/* Lightbox Modal (images only) */}
       <ImageLightboxModal
         isOpen={lightboxIndex !== null}
         onClose={() => setLightboxIndex(null)}
-        images={qddr.evidence_urls}
+        images={(Array.isArray(qddr.evidence_urls) ? qddr.evidence_urls : []).filter(
+          (url) => !/\.(pdf|doc|docx)(\?|$)/i.test(String(url || ''))
+        )}
         initialIndex={lightboxIndex ?? 0}
-        title={qddr.control_no || `QDDR-${qddr.id}`}
+        title={qddr.reference_no || `QDDR-${qddr.id}`}
       />
     </div>
   )

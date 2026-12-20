@@ -19,6 +19,15 @@ async function fileOrDataUrlToBase64(input) {
     return { base64: base64 || '', mimeType: mimeMatch ? mimeMatch[1] : 'image/jpeg' }
   }
 
+  let blobInput = input
+  if (typeof input === 'string' && /^(https?:|blob:)/i.test(input)) {
+    const resp = await fetch(input)
+    if (!resp.ok) {
+      throw new Error('Could not load existing evidence image for AI analysis.')
+    }
+    blobInput = await resp.blob()
+  }
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => {
@@ -53,7 +62,7 @@ async function fileOrDataUrlToBase64(input) {
       img.src = dataUrl
     }
     reader.onerror = (err) => reject(err)
-    reader.readAsDataURL(input)
+    reader.readAsDataURL(blobInput)
   })
 }
 
@@ -259,16 +268,14 @@ export function useQDDRForm() {
 
   const removeEvidenceFile = (index) => {
     setEvidenceError(null)
-    setEvidenceItems(prev => {
-      const target = prev[index]
-      if (target && !target.isExisting && target.url?.startsWith('blob:')) {
-        URL.revokeObjectURL(target.url)
-      }
-      const next = prev.filter((_, i) => i !== index)
-      const remainingExistingUrls = next.filter(i => i.isExisting).map(i => i.url)
-      setForm(f => ({ ...f, evidence_urls: remainingExistingUrls }))
-      return next
-    })
+    const target = evidenceItems[index]
+    if (target && !target.isExisting && target.url?.startsWith('blob:')) {
+      URL.revokeObjectURL(target.url)
+    }
+    const next = evidenceItems.filter((_, i) => i !== index)
+    const remainingExistingUrls = next.filter(i => i.isExisting).map(i => i.url)
+    setEvidenceItems(next)
+    setForm(f => ({ ...f, evidence_urls: remainingExistingUrls }))
   }
 
   const checkboxFields = [
@@ -443,28 +450,8 @@ export function useQDDRForm() {
 
       let res = result
       if (result?.jobId) {
-        res = await new Promise((resolve, reject) => {
-          const maxRetries = 20
-          let retries = 0
-          const interval = setInterval(async () => {
-            try {
-              const status = await fetchJobStatus(result.jobId, result.queue)
-              if (status.state === 'completed') {
-                clearInterval(interval)
-                resolve(status.output)
-              } else if (status.state === 'failed' || status.state === 'cancelled') {
-                clearInterval(interval)
-                reject(new Error('Background job failed'))
-              }
-              if (++retries >= maxRetries) {
-                clearInterval(interval)
-                reject(new Error('Background job timeout'))
-              }
-            } catch (e) {
-              // ignore transient network errors during polling
-            }
-          }, 3000)
-        })
+        const { pollCbrJob } = await import('@/services/suggestionService')
+        res = await pollCbrJob(result.jobId, result.queue, { maxRetries: 20, intervalMs: 3000 })
       }
 
       if (res) {
@@ -655,7 +642,6 @@ export function useQDDRForm() {
         return null
       }
 
-      const filled = []
       const labelMap = {
         material_code: 'Item Code',
         material_description: 'Item Description',
@@ -669,22 +655,21 @@ export function useQDDRForm() {
         location: 'Location'
       }
 
-      setForm(prev => {
-        const next = { ...prev }
-        Object.entries(labelMap).forEach(([key, label]) => {
-          if (match[key] && String(match[key]).trim() !== '') {
-            let val = String(match[key]).trim()
-            if (key === 'material_description' && match.expiry_date && !val.toLowerCase().includes(String(match.expiry_date).toLowerCase())) {
-              val = `${val} (Exp: ${match.expiry_date})`
-            }
-            next[key] = val
-            filled.push(label)
+      const updates = {}
+      const filled = []
+      Object.entries(labelMap).forEach(([key, label]) => {
+        if (match[key] && String(match[key]).trim() !== '') {
+          let val = String(match[key]).trim()
+          if (key === 'material_description' && match.expiry_date && !val.toLowerCase().includes(String(match.expiry_date).toLowerCase())) {
+            val = `${val} (Exp: ${match.expiry_date})`
           }
-        })
-        return next
+          updates[key] = val
+          filled.push(label)
+        }
       })
 
       if (filled.length > 0) {
+        setForm(prev => ({ ...prev, ...updates }))
         setScanMessage(`Auto-filled from Inventory: ${filled.join(', ')}`)
       } else {
         setScanMessage('Matched SU in Inventory, but no additional fields were populated.')
