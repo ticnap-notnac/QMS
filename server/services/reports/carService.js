@@ -20,6 +20,12 @@ const CAR_SELECT_NO_EMBEDDING = [
   'average_rating', 'ratings_count'
 ].join(', ')
 
+function parseOptionalInt(val) {
+  if (val === null || val === undefined || String(val).trim() === '') return null
+  const num = Number(val)
+  return Number.isFinite(num) ? Math.trunc(num) : null
+}
+
 function normalizeText(value) {
   return String(value || '').trim()
 }
@@ -304,7 +310,7 @@ export async function createCarReport({ body, reportedByAuthId }) {
       product_material_name: resolvedProductMaterialName,
       model_type,
       control_no,
-      affected_quantity: affected_quantity ? parseInt(affected_quantity, 10) : null,
+      affected_quantity: parseOptionalInt(affected_quantity),
       details_of_nonconformance,
       request_date: request_date ? request_date : null,
       audit_schedule_id: audit_schedule_id || null,
@@ -425,7 +431,8 @@ export async function submitCapaReport({ carId, rootCauseAnalysis, correctiveAct
       title: `CAR VoE Pending: ${existing.reference_no}`,
       message: `A CAPA plan has been submitted for ${existing.reference_no}. Please verify the effectiveness in your department.`,
       type: 'warning',
-      reportId: existing.id
+      reportId: existing.id,
+      siteId: existing.site_id ?? null
     })
   } catch (err) {
     console.warn('Failed to send CAPA alerts:', err.message || err)
@@ -976,7 +983,7 @@ export async function updateCarReport({ carId, body = {}, actorAuthId }) {
   }
 
   if (body.affected_quantity !== undefined) {
-    payload.affected_quantity = body.affected_quantity ? parseInt(body.affected_quantity, 10) : null
+    payload.affected_quantity = parseOptionalInt(body.affected_quantity)
   }
 
   // If CAPA plan is provided on an open CAR, transition to under_verification

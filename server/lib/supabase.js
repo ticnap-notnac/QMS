@@ -23,8 +23,8 @@ try {
 // attempt to load server/.env using this module's directory
 try {
   const __dirname = path.dirname(fileURLToPath(import.meta.url))
-  dotenv.config({ path: path.resolve(__dirname, '.env') })
-} catch (err) {
+  dotenv.config({ path: path.resolve(__dirname, '..', '.env') })
+} catch (_err) {
   // ignore
 }
 

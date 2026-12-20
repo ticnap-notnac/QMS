@@ -180,6 +180,15 @@ export async function sendNotificationEmail(userId, title, message) {
  * @param {string} [params.frontendUrl]
  * @param {string} [params.displayName]
  */
+export function getPrimaryFrontendUrl(overrideUrl = '') {
+  const raw = String(overrideUrl || process.env.FRONTEND_URL || 'https://qms-jade.vercel.app')
+  const first = raw
+    .split(',')
+    .map((u) => u.trim().replace(/\/+$/, ''))
+    .find(Boolean)
+  return first || 'https://qms-jade.vercel.app'
+}
+
 export async function sendNewUserCredentialsEmail({ toEmail, password, frontendUrl, displayName }) {
   try {
     if (!toEmail) {
@@ -187,7 +196,7 @@ export async function sendNewUserCredentialsEmail({ toEmail, password, frontendU
       return
     }
 
-    const targetUrl = frontendUrl || process.env.FRONTEND_URL || 'https://qms-jade.vercel.app'
+    const targetUrl = getPrimaryFrontendUrl(frontendUrl)
     const safeDisplayName = escapeHtml(displayName || '')
     const safeEmail = escapeHtml(toEmail)
     const safePassword = escapeHtml(password)
@@ -237,7 +246,7 @@ export async function sendQddrClosedEmail({ toEmail, qddr, displayName }) {
     }
 
     const refNo = qddr?.reference_no || `QDDR #${qddr?.id || 'Unknown'}`
-    const targetUrl = process.env.FRONTEND_URL || 'https://qms-jade.vercel.app'
+    const targetUrl = getPrimaryFrontendUrl()
     const safeDisplayName = escapeHtml(displayName || 'Inventory Manager')
     const safeRefNo = escapeHtml(refNo)
     const safeTargetUrl = escapeHtml(targetUrl)

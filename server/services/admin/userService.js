@@ -1,9 +1,10 @@
 // src/service/UserService.js
+import crypto from 'crypto'
 import { hasServiceRole, supabase } from '../../lib/supabase.js'
 import { writeAudit } from '../../lib/audit.js'
 import { isAdminRole } from '../../utils/roleUtils.js'
 import { invalidateRbacCache } from '../../lib/authCache.js'
-import { sendNewUserCredentialsEmail } from '../system/emailService.js'
+import { sendNewUserCredentialsEmail, getPrimaryFrontendUrl } from '../system/emailService.js'
 import { encryptValue, decryptValue, decryptFields, USER_ENCRYPTED_FIELDS } from '../../utils/crypto.js'
 
 /**
@@ -238,9 +239,11 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
   }
 
   if (profileError) {
+    // Roll back orphaned Supabase Auth account if public.users persistence failed
+    await supabase.auth.admin.deleteUser(authData.user.id).catch(() => {})
     const normalized = describeProfileError(profileError)
     return {
-      authUser: authData?.user || null,
+      authUser: null,
       profile: null,
       error: normalized.error || profileError.message,
       status: normalized.status || 400,
@@ -248,8 +251,9 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
   }
 
   if (!profileData) {
+    await supabase.auth.admin.deleteUser(authData.user.id).catch(() => {})
     return {
-      authUser: authData?.user || null,
+      authUser: null,
       profile: null,
       error: 'The account was created, but the user details were not saved. Please check the users table setup.',
       status: 500,
@@ -581,12 +585,12 @@ export async function createUsersBulk({ users, actorRoleName, actorAuthId }) {
     } = row || {}
 
     let password = row?.password ? String(row.password).trim() : ''
-    // Generate secure temporary password if omitted
+    // Generate cryptographically secure temporary password if omitted
     if (!password) {
       const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$'
       let generated = ''
-      for (let c = 0; c < 10; c++) {
-        generated += chars.charAt(Math.floor(Math.random() * chars.length))
+      for (let c = 0; c < 12; c++) {
+        generated += chars.charAt(crypto.randomInt(0, chars.length))
       }
       password = generated
     }
@@ -695,7 +699,7 @@ export async function createUsersBulk({ users, actorRoleName, actorAuthId }) {
     sendNewUserCredentialsEmail({
       toEmail: cleanEmail,
       password,
-      frontendUrl: process.env.FRONTEND_URL || 'https://qms-jade.vercel.app',
+      frontendUrl: getPrimaryFrontendUrl(),
       displayName: `${cleanFirst} ${cleanLast}`.trim(),
     }).catch((err) => {
       console.warn('Failed to send welcome email during bulk import:', err?.message || err)

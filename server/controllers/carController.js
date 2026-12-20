@@ -35,7 +35,8 @@ export async function createCar(req, res, next) {
       title: `New CAR Submitted: ${data?.reference_no || 'Unknown'}`,
       message: `A new Corrective Action Report (CAR) ${data?.reference_no || ''} has been generated. Please review it.`,
       type: 'warning',
-      reportId: data?.id ?? null
+      reportId: data?.id ?? null,
+      siteId: data?.site_id ?? null
     })
     return res.status(201).json(data)
   } catch (err) {

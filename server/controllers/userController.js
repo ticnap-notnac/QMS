@@ -1,6 +1,6 @@
 import { getRequestActor } from '../lib/requestUtils.js'
 import logger from '../utils/logger.js'
-import { sendNewUserCredentialsEmail } from '../services/system/emailService.js'
+import { sendNewUserCredentialsEmail, getPrimaryFrontendUrl } from '../services/system/emailService.js'
 import {
   fetchAllUsers,
   fetchMyProfile,
@@ -143,7 +143,7 @@ export async function createUser(req, res) {
   sendNewUserCredentialsEmail({
     toEmail: sanitizedEmail,
     password,
-    frontendUrl: process.env.FRONTEND_URL || 'https://qms-jade.vercel.app',
+    frontendUrl: getPrimaryFrontendUrl(),
     displayName: `${firstName || ''} ${lastName || ''}`.trim() || userName || 'there',
   }).catch(err => logger.error('Failed to send user credentials email', { error: err?.message }))
 

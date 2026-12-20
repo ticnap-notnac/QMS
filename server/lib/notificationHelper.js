@@ -32,7 +32,7 @@ export async function createNotification({ title, message, type = 'info', report
  * @param {string[]} [roleNames=[]] - Array of role names to search for.
  * @returns {Promise<Object[]>} Array of user objects.
  */
-export async function getUsersByRoleNames(roleNames = []) {
+export async function getUsersByRoleNames(roleNames = [], { siteId = null } = {}) {
   const normalizedRoleNames = [
     ...new Set(
       (roleNames || []).map((name) => String(name || '').trim().toLowerCase()).filter(Boolean)
@@ -54,7 +54,7 @@ export async function getUsersByRoleNames(roleNames = []) {
 
   let query = supabase
     .from('users')
-    .select('id, user_name, first_name, last_name, auth_id, role_id, position_id')
+    .select('id, user_name, first_name, last_name, auth_id, role_id, position_id, status, site_id')
 
   if (targetRoleIds.length > 0 && targetPositionIds.length > 0) {
     query = query.or(`role_id.in.(${targetRoleIds.join(',')}),position_id.in.(${targetPositionIds.join(',')})`)
@@ -69,7 +69,11 @@ export async function getUsersByRoleNames(roleNames = []) {
   const { data: users, error: usersError } = await query
   if (usersError) throw usersError
 
-  return users || []
+  return (users || []).filter((u) => {
+    if (u.status && String(u.status).trim().toUpperCase() !== 'ACTIVE') return false
+    if (siteId && u.site_id && String(u.site_id) !== String(siteId)) return false
+    return true
+  })
 }
 
 /**
@@ -82,8 +86,8 @@ export async function getUsersByRoleNames(roleNames = []) {
  * @param {number|null} [params.reportId=null] - Associated report ID.
  * @returns {Promise<number>} Number of notifications created.
  */
-export async function createNotificationsForRoles({ roleNames = [], title, message, type = 'info', reportId = null }) {
-  const users = await getUsersByRoleNames(roleNames)
+export async function createNotificationsForRoles({ roleNames = [], title, message, type = 'info', reportId = null, siteId = null }) {
+  const users = await getUsersByRoleNames(roleNames, { siteId })
   if (users.length === 0) return 0
 
   const rows = users.map((user) => ({
@@ -118,12 +122,12 @@ export async function createNotificationsForRoles({ roleNames = [], title, messa
  * @param {number|null} [params.reportId=null] - Associated report ID.
  * @returns {Promise<number>} Number of notifications created.
  */
-export async function createNotificationsForRolesAndDepartment({ globalRoleNames = [], departmentRoleNames = [], departmentId, title, message, type = 'info', reportId = null }) {
-  const globalUsers = await getUsersByRoleNames(globalRoleNames)
+export async function createNotificationsForRolesAndDepartment({ globalRoleNames = [], departmentRoleNames = [], departmentId, title, message, type = 'info', reportId = null, siteId = null }) {
+  const globalUsers = await getUsersByRoleNames(globalRoleNames, { siteId })
   let deptUsers = []
   
   if (departmentRoleNames.length > 0 && departmentId) {
-    const roleUsers = await getUsersByRoleNames(departmentRoleNames)
+    const roleUsers = await getUsersByRoleNames(departmentRoleNames, { siteId })
     const { data: deptUserRows } = await supabase
       .from('users')
       .select('id')

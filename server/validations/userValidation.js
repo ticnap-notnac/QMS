@@ -24,7 +24,9 @@ export const updateUserSchema = z.object({
   body: z.object({
     firstName: z.string().trim().min(1).optional(),
     lastName: z.string().trim().min(1).optional(),
-    email: z.string().trim().email().optional(),
+    email: z.string().trim().email('Invalid email address').refine((value) => /@gmail\.com$/i.test(value), {
+      message: 'Only Gmail addresses are allowed',
+    }).optional(),
     userName: z.string().trim().min(3).optional(),
     contactNumber: z.string().trim().optional().nullable(),
     roleId: z.union([z.string(), z.number()]).optional().nullable(),

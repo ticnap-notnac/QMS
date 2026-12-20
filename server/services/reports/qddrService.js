@@ -21,6 +21,12 @@ const QDDR_COLUMNS_LIST = [
 const QDDR_SELECT_NO_EMBEDDING = QDDR_COLUMNS_LIST.join(', ')
 const QDDR_SELECT_NO_EMBEDDING_NO_EVIDENCE = QDDR_COLUMNS_LIST.filter((c) => c !== 'evidence_urls').join(', ')
 
+function parseOptionalInt(val) {
+  if (val === null || val === undefined || String(val).trim() === '') return null
+  const num = Number(val)
+  return Number.isFinite(num) ? Math.trunc(num) : null
+}
+
 function isAdminRole(roleName) {
   const norm = String(roleName || '').trim().toLowerCase()
   if (!norm) return false
@@ -353,7 +359,7 @@ export async function createQddrReport({ body, reportedByAuthId }) {
       documentation_error: Boolean(documentation_error),
       picking_discrepancy: Boolean(picking_discrepancy),
       others,
-      qty: qty ? parseInt(qty, 10) : null,
+      qty: parseOptionalInt(qty),
       reason_of_discrepancy,
       corrective_action,
       preventive_action,
@@ -405,7 +411,7 @@ export async function notifyInventoryManagersOnQddrClosed(qddr) {
   try {
     const { data: users, error } = await supabase
       .from('users')
-      .select('id, email, first_name, last_name, user_name, status, roles(role_name), positions(position_name)')
+      .select('id, email, first_name, last_name, user_name, status, site_id, roles(role_name), positions(position_name)')
 
     if (error) {
       logger.error('[qddrService] Failed to fetch users for Inventory Manager notifications:', error)
@@ -413,7 +419,8 @@ export async function notifyInventoryManagersOnQddrClosed(qddr) {
     }
 
     const inventoryManagers = (users || []).filter((user) => {
-      if (user.status && String(user.status).toUpperCase() === 'INACTIVE') return false
+      if (user.status && String(user.status).trim().toUpperCase() !== 'ACTIVE') return false
+      if (qddr?.site_id && user.site_id && String(user.site_id) !== String(qddr.site_id)) return false
       const roleName = String(user.roles?.role_name || '').trim().toLowerCase()
       const positionName = String(user.positions?.position_name || '').trim().toLowerCase()
       return roleName === 'inventory manager' || positionName === 'inventory manager'
@@ -798,7 +805,7 @@ export async function editQddrReport({ id, body = {}, actorAuthId }) {
     payload.evidence_urls = Array.isArray(body.evidence_urls) ? body.evidence_urls : []
   }
   if (body.qty !== undefined) {
-    payload.qty = body.qty ? parseInt(body.qty, 10) : null
+    payload.qty = parseOptionalInt(body.qty)
   }
 
   const booleanKeys = [

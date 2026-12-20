@@ -116,7 +116,7 @@ export async function fetchResolutionTrends(userAuthId = null) {
         if (val === null || isNaN(val)) return
         const d = new Date(dateStr)
         if (isNaN(d.getTime())) return
-        const monthKey = d.toLocaleString('default', { month: 'short' }) + ' ' + d.getFullYear()
+        const monthKey = d.toLocaleString('en-US', { month: 'short' }) + ' ' + d.getFullYear()
         if (!months[monthKey]) {
           months[monthKey] = {
             carSum: 0, carCount: 0,

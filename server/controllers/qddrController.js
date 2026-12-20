@@ -36,7 +36,8 @@ export async function createQddr(req, res, next) {
       title: `New QDDR Submitted: ${data?.reference_no || 'Unknown'}`,
       message: `A new Quality Defect & Deviation Report (QDDR) ${data?.reference_no || ''} has been generated. Please review it.`,
       type: 'warning',
-      reportId: data?.id ?? null
+      reportId: data?.id ?? null,
+      siteId: data?.site_id ?? null
     })
     return res.status(201).json(data)
   } catch (err) {
