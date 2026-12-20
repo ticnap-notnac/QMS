@@ -40,21 +40,21 @@ export default function SettingsPage(props) {
     confirmRevert,
   } = useSettingsPageLogic({ authUserId, onProfileUpdate })
 
-  const [highContrast, setHighContrast] = useState(false)
-  const [textScale, setTextScale] = useState('normal')
-  const [reduceMotion, setReduceMotion] = useState(false)
+  const [highContrast, setHighContrast] = useState(
+    () => localStorage.getItem('accessibility-high-contrast') === 'true'
+  )
+  const [textScale, setTextScale] = useState(
+    () => localStorage.getItem('accessibility-text-scale') || 'normal'
+  )
+  const [reduceMotion, setReduceMotion] = useState(
+    () => localStorage.getItem('accessibility-reduce-motion') === 'true'
+  )
 
   useEffect(() => {
     if (location.state?.section) {
       setActiveSection(location.state.section)
     }
-  }, [location.state])
-
-  useEffect(() => {
-    setHighContrast(localStorage.getItem('accessibility-high-contrast') === 'true')
-    setTextScale(localStorage.getItem('accessibility-text-scale') || 'normal')
-    setReduceMotion(localStorage.getItem('accessibility-reduce-motion') === 'true')
-  }, [activeSection])
+  }, [location.state, setActiveSection])
 
   const handleSaveAccessibility = () => {
     localStorage.setItem('accessibility-high-contrast', highContrast)
