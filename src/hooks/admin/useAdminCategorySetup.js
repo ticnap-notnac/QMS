@@ -21,7 +21,7 @@ export default function useAdminCategorySetup({
   const [itemToDelete, setItemToDelete] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
 
-  const { items, loading, deletingId, creating, reload, createItem, updateItem, deleteItem, error } = useCategoryManager({
+  const { items, loading, deletingId, creating, reload, createItem, updateItem, deleteItem, error, clearError } = useCategoryManager({
     loadFn,
     createFn,
     updateFn,
@@ -153,11 +153,14 @@ export default function useAdminCategorySetup({
   }
 
   return {
+    allItems: items,
     searchQuery,
     setSearchQuery,
     reload,
+    reloadLookups,
     openCategoryModal,
     error,
+    clearError,
     toast,
     setToast,
     listPanelProps,

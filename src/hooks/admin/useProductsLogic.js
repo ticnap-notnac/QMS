@@ -51,6 +51,7 @@ export default function useProductsLogic() {
       })
       setIsBulkModalOpen(false)
       await categoryLogic.reload()
+      if (categoryLogic.reloadLookups) await categoryLogic.reloadLookups()
     } catch (err) {
       categoryLogic.setToast({
         message: err.message || 'Failed to bulk add products. Please check the items and try again.',

@@ -16,7 +16,7 @@ export default function useRolesPageLogic({ loadFn, createFn, updateFn, deleteFn
   const [editingItem, setEditingItem] = useState(null)
   const [toast, setToast] = useState(null)
 
-  const { items, loading, deletingId, creating, reload, createItem, updateItem, deleteItem, error: categoryError } = useCategoryManager({
+  const { items, loading, deletingId, creating, reload, createItem, updateItem, deleteItem, error: categoryError, clearError: clearCategoryError } = useCategoryManager({
     loadFn,
     createFn,
     updateFn,
@@ -69,10 +69,10 @@ export default function useRolesPageLogic({ loadFn, createFn, updateFn, deleteFn
         targetRoleId = editingItem.id
         const originalValue = editingItem.role_name || ''
         if (nextValue !== originalValue) {
-          await updateItem(editingItem.id, nextValue)
+          await updateItem(editingItem.id, nextValue, { skipReload: true })
         }
       } else {
-        const created = await createItem(nextValue)
+        const created = await createItem(nextValue, { skipReload: true })
         targetRoleId = Array.isArray(created) ? created[0]?.id : created?.id
       }
 
@@ -166,6 +166,7 @@ export default function useRolesPageLogic({ loadFn, createFn, updateFn, deleteFn
     handleDeleteRole,
     handleEditRole,
     categoryError,
+    clearCategoryError,
     confirmDialogProps,
     editingItem,
   }

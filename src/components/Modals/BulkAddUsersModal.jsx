@@ -123,6 +123,7 @@ export default function BulkAddUsersModal({
 
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0]
+    if (e.target) e.target.value = ''
     if (!file) return
     setCsvFileName(file.name)
     setValidationError('')
@@ -317,12 +318,17 @@ export default function BulkAddUsersModal({
 
   const handleCopyCredentials = (user, index) => {
     const text = `Email: ${user.email}\nUsername: ${user.userName}\nPassword: ${user.temporaryPassword || user.password || '(as set)'}`
+    if (!navigator.clipboard?.writeText) return
     navigator.clipboard.writeText(text)
-    setCopiedIndex(index)
-    setTimeout(() => setCopiedIndex(null), 2000)
+      .then(() => {
+        setCopiedIndex(index)
+        setTimeout(() => setCopiedIndex(null), 2000)
+      })
+      .catch(() => {})
   }
 
   const handleModalClose = () => {
+    if (loading) return
     setCsvFileName('')
     setRawRows([])
     setValidationError('')
@@ -503,6 +509,16 @@ export default function BulkAddUsersModal({
                     cursor: 'pointer'
                   }}
                   onClick={() => document.getElementById('user-csv-input')?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const dropped = e.dataTransfer?.files?.[0]
+                    if (dropped) handleFileUpload({ target: { files: [dropped], value: '' } })
+                  }}
                 >
                   <input
                     id="user-csv-input"

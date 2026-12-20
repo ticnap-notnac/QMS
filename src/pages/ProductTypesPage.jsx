@@ -29,6 +29,7 @@ export default function ProductTypesPage({ userRole, userPermissions }) {
     editingItem,
     handleSubmitCategory,
     error,
+    clearError,
     toast,
     setToast,
     listPanelProps,
@@ -92,7 +93,7 @@ export default function ProductTypesPage({ userRole, userPermissions }) {
           />
           <ConfirmDialog {...confirmDialogProps} />
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-          {error && !toast && <Toast message={error} type="error" onClose={() => {}} />}
+          {error && !toast && <Toast message={error} type="error" onClose={clearError} />}
         </main>
       ) : (
         <main className="page-main-centered">

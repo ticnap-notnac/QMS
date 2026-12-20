@@ -23,7 +23,7 @@ export default function useProductTypesLogic() {
   const [editingItem, setEditingItem] = useState(null)
   const [toast, setToast] = useState(null)
 
-  const { items, loading, deletingId, creating, reload, createItem, updateItem, deleteItem, error: categoryError } = useCategoryManager({
+  const { items, loading, deletingId, creating, reload, createItem, updateItem, deleteItem, error: categoryError, clearError: clearCategoryError } = useCategoryManager({
     loadFn: loadProductTypesController,
     createFn: createProductTypeController,
     updateFn: updateProductTypeController,
@@ -97,10 +97,10 @@ export default function useProductTypesLogic() {
         targetProductTypeId = editingItem.id
         const originalValue = editingItem.product_type_name || ''
         if (nextValue !== originalValue) {
-          await updateItem(editingItem.id, nextValue)
+          await updateItem(editingItem.id, nextValue, { skipReload: true })
         }
       } else {
-        const created = await createItem(nextValue)
+        const created = await createItem(nextValue, { skipReload: true })
         targetProductTypeId = Array.isArray(created) ? created[0]?.id : created?.id
       }
 
@@ -190,6 +190,10 @@ export default function useProductTypesLogic() {
     setToast,
     pageError,
     error: pageError || categoryError,
+    clearError: () => {
+      setPageError('')
+      clearCategoryError()
+    },
     handleSubmitCategory,
     handleDeleteProductType,
     handleEditProductType,

@@ -84,8 +84,8 @@ export default function BulkAddProductsModal({
     }
 
     const headers = parseLine(lines[0]).map((h) => h.toLowerCase().replace(/[\s\-_]+/g, '_'))
-    const nameIdx = headers.findIndex((h) => h.includes('name') || h.includes('product'))
     const typeIdx = headers.findIndex((h) => h.includes('type') || h.includes('category'))
+    const nameIdx = headers.findIndex((h, idx) => idx !== typeIdx && (h.includes('name') || h.includes('product')))
 
     const parsed = []
     const seen = new Set()
@@ -119,8 +119,7 @@ export default function BulkAddProductsModal({
     return parsed
   }
 
-  const handleFileUpload = (e) => {
-    const file = e.target.files?.[0]
+  const processCsvFile = (file) => {
     if (!file) return
     setCsvFileName(file.name)
     setValidationError('')
@@ -139,6 +138,22 @@ export default function BulkAddProductsModal({
       }
     }
     reader.readAsText(file)
+  }
+
+  const handleFileUpload = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    processCsvFile(file)
+  }
+
+  const handleModalClose = () => {
+    if (loading) return
+    setTextInput('')
+    setCsvItems([])
+    setCsvFileName('')
+    setSelectedProductTypeId('')
+    setValidationError('')
+    onClose()
   }
 
   const handleDownloadTemplate = () => {
@@ -160,7 +175,11 @@ export default function BulkAddProductsModal({
     URL.revokeObjectURL(url)
   }
 
-  const currentItems = activeTab === 'paste' ? parsedPastedItems : csvItems
+  const resolvedCsvItems = csvItems.map((item) => ({
+    ...item,
+    productTypeId: item.productTypeId || selectedProductTypeId || null
+  }))
+  const currentItems = activeTab === 'paste' ? parsedPastedItems : resolvedCsvItems
   const validItemsToAdd = currentItems.filter((item) => !item.isExisting && !item.isDuplicateInInput)
   const existingCount = currentItems.filter((item) => item.isExisting).length
   const duplicateCount = currentItems.filter((item) => item.isDuplicateInInput).length
@@ -179,12 +198,16 @@ export default function BulkAddProductsModal({
     }))
 
     await onSubmit(payload)
+    setTextInput('')
+    setCsvItems([])
+    setCsvFileName('')
+    setSelectedProductTypeId('')
   }
 
   if (!isOpen) return null
 
   return createPortal(
-    <div className="modal-backdrop" style={{ zIndex: 10000 }} onClick={onClose}>
+    <div className="modal-backdrop" style={{ zIndex: 10000 }} onClick={handleModalClose}>
       <SubmissionLoadingOverlay isOpen={loading} message="Bulk adding products..." />
       <div
         className="modal modal-wide"
@@ -326,6 +349,16 @@ export default function BulkAddProductsModal({
                     cursor: 'pointer'
                   }}
                   onClick={() => document.getElementById('product-csv-input')?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const dropped = e.dataTransfer?.files?.[0]
+                    if (dropped) processCsvFile(dropped)
+                  }}
                 >
                   <input
                     id="product-csv-input"

@@ -16,6 +16,7 @@ export default function SeverityCategoryPage({ userRole, userPermissions }) {
     reload,
     openCategoryModal,
     error,
+    clearError,
     toast,
     setToast,
     listPanelProps,
@@ -63,7 +64,7 @@ export default function SeverityCategoryPage({ userRole, userPermissions }) {
           <AddCategoryModal {...categoryModalProps} />
           <ConfirmDialog {...confirmDialogProps} />
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-          {error && !toast && <Toast message={error} type="error" onClose={() => {}} />}
+          {error && !toast && <Toast message={error} type="error" onClose={clearError} />}
         </main>
       ) : (
         <main className="page-main-centered">

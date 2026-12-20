@@ -17,7 +17,9 @@ export default function ProductsPage({ userRole, userPermissions }) {
     setSearchQuery,
     reload,
     openCategoryModal,
+    allItems,
     error,
+    clearError,
     toast,
     setToast,
     listPanelProps,
@@ -81,13 +83,13 @@ export default function ProductsPage({ userRole, userPermissions }) {
             isOpen={isBulkModalOpen}
             onClose={closeBulkModal}
             onSubmit={handleBulkSubmit}
-            existingProducts={listPanelProps.items || []}
+            existingProducts={allItems || []}
             productTypes={productTypes}
             loading={bulkLoading}
           />
           <ConfirmDialog {...confirmDialogProps} />
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-          {error && !toast && <Toast message={error} type="error" onClose={() => {}} />}
+          {error && !toast && <Toast message={error} type="error" onClose={clearError} />}
         </main>
       ) : (
         <main className="page-main-centered">

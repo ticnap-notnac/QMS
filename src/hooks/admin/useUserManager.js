@@ -54,5 +54,7 @@ export default function useUserManager({ createFn } = {}) {
     }
   }, [reload])
 
-  return { items, loading, error, deletingId, reload, createItem, deleteItem }
+  const clearError = useCallback(() => setError(''), [])
+
+  return { items, loading, error, clearError, deletingId, reload, createItem, deleteItem }
 }

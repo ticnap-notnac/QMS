@@ -9,7 +9,7 @@ import usePositionsLogic from './usePositionsLogic'
 
 // Unified entry point hook aggregating all admin panel hooks
 export function useAdminPanel({ userRole, userName } = {}) {
-  const addUser = useAddUserLogic({ userRole })
+  const addUser = useAddUserLogic({ currentUserRole: userRole })
   const departments = useDepartmentsLogic({ userRole })
   const locations = useLocationsLogic({ userRole })
   const productTypes = useProductTypesLogic({ userRole })

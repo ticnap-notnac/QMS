@@ -26,6 +26,7 @@ export default function AddUserPage({ userRole, userPermissions }) {
     bulkUserModalProps,
     usersLoading,
     usersError,
+    clearUsersError,
     filteredUsers,
     usersTableProps,
     addUserModalProps,
@@ -115,7 +116,7 @@ export default function AddUserPage({ userRole, userPermissions }) {
           <ConfirmDialog {...confirmDialogProps} />
           <SubmissionLoadingOverlay isOpen={isOverlayLoading} message={overlayMessage} />
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-          {usersError && !toast && <Toast message={usersError} type="error" onClose={() => {}} />}
+          {usersError && !toast && <Toast message={usersError} type="error" onClose={clearUsersError} />}
         </main>
       ) : (
         <main className="page-main-centered">

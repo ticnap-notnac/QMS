@@ -65,6 +65,7 @@ export default function useAddUserLogic({ currentUserRole } = {}) {
     items: adminUsers, 
     loading: usersLoading, 
     error: usersError, 
+    clearError: clearUsersError,
     deletingId: deletingUserId, 
     reload: reloadUsers, 
     createItem: createUserItem, 
@@ -215,8 +216,10 @@ export default function useAddUserLogic({ currentUserRole } = {}) {
   }
 
   const closeEditUserModal = () => {
-    if (!editSubmitting) setIsEditUserModalOpen(false)
-    setEditingUser(null)
+    if (!editSubmitting) {
+      setIsEditUserModalOpen(false)
+      setEditingUser(null)
+    }
   }
 
   const handleEditFieldChange = (event) => {
@@ -246,6 +249,12 @@ export default function useAddUserLogic({ currentUserRole } = {}) {
 
       if (editingUser.contactNumber && !/^\d{11}$/.test(editingUser.contactNumber)) {
         setEditFormError('Contact number must be exactly 11 digits.')
+        setEditSubmitting(false)
+        return
+      }
+
+      if (editingUser.email && !/@gmail\.com$/i.test(String(editingUser.email).trim())) {
+        setEditFormError('Only Gmail addresses (@gmail.com) are allowed.')
         setEditSubmitting(false)
         return
       }
@@ -453,6 +462,7 @@ export default function useAddUserLogic({ currentUserRole } = {}) {
     bulkUserModalProps,
     usersLoading,
     usersError,
+    clearUsersError,
     filteredUsers,
     usersTableProps,
     addUserModalProps,

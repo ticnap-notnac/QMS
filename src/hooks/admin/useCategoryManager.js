@@ -25,12 +25,14 @@ export default function useCategoryManager({ loadFn, createFn, updateFn, deleteF
     reload()
   }, [reload])
 
-  const createItem = useCallback(async (name) => {
+  const createItem = useCallback(async (name, { skipReload = false } = {}) => {
     setError('')
     setCreating(true)
     try {
       const created = await createFn(name)
-      reload()
+      if (!skipReload) {
+        await reload()
+      }
       return created
     } catch (err) {
       setError('This item could not be created. Please try again.')
@@ -40,12 +42,14 @@ export default function useCategoryManager({ loadFn, createFn, updateFn, deleteF
     }
   }, [createFn, reload])
 
-  const deleteItem = useCallback(async (id) => {
+  const deleteItem = useCallback(async (id, { skipReload = false } = {}) => {
     setDeletingId(id)
     setError('')
     try {
       await deleteFn(id)
-      reload()
+      if (!skipReload) {
+        await reload()
+      }
     } catch (err) {
       setError('This item could not be deleted. It may be in use elsewhere.')
       throw err
@@ -54,21 +58,26 @@ export default function useCategoryManager({ loadFn, createFn, updateFn, deleteF
     }
   }, [deleteFn, reload])
 
-  const updateItem = useCallback(async (id, name) => {
+  const updateItem = useCallback(async (id, name, { skipReload = false } = {}) => {
     setError('')
     try {
       await updateFn(id, name)
-      reload()
+      if (!skipReload) {
+        await reload()
+      }
     } catch (err) {
       setError('This item could not be updated. Please try again.')
       throw err
     }
   }, [updateFn, reload])
 
+  const clearError = useCallback(() => setError(''), [])
+
   return {
     items,
     loading,
     error,
+    clearError,
     deletingId,
     creating,
     reload,

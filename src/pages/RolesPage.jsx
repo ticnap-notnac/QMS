@@ -40,11 +40,13 @@ export default function RolesPage({
     toast,
     setToast,
     pageError,
+    setPageError,
     handleSubmitCategory,
     handleDeleteRole,
     handleEditRole,
     creating,
     categoryError,
+    clearCategoryError,
     confirmDialogProps,
     editingItem,
   } = useRolesPageLogic({ loadFn: loadRolesController, createFn: createRoleController, updateFn: updateRoleController, deleteFn: deleteRoleController })
@@ -116,8 +118,8 @@ export default function RolesPage({
           />
           <ConfirmDialog {...confirmDialogProps} />
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-          {pageError && !toast && <Toast message={pageError} type="error" onClose={() => {}} />}
-          {categoryError && !toast && <Toast message={categoryError} type="error" onClose={() => {}} />}
+          {pageError && !toast && <Toast message={pageError} type="error" onClose={() => setPageError('')} />}
+          {categoryError && !toast && <Toast message={categoryError} type="error" onClose={clearCategoryError} />}
         </main>
       ) : (
         <main className="page-main-centered">
