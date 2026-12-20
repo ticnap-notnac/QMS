@@ -123,11 +123,27 @@ export async function fetchCarCaseCandidates(embedding = null, issueCategory = n
         match_count: 30
       })
       if (!error && Array.isArray(data) && data.length > 0) {
-        return data.map(d => ({
+        const vectorResults = data.map(d => ({
           ...d,
           similarity: d.similarity ?? 0,
           source: 'car_case_repository'
         }))
+
+        // Supplement with unembedded (backfilled) cases so they are never permanently hidden
+        const { data: unembedded } = await supabase
+          .from('car_case_repository')
+          .select('id, reference_no, details_of_nonconformance, root_cause_analysis, corrective_action, preventive_action, issue_category, requesting_department, responsible_department, product_material_name, effectiveness_score')
+          .is('embedding', null)
+          .not('corrective_action', 'is', null)
+          .order('effectiveness_score', { ascending: false })
+          .limit(20)
+
+        const seenIds = new Set(vectorResults.map(r => r.id))
+        const extras = (unembedded || [])
+          .filter(r => !seenIds.has(r.id))
+          .map(r => ({ ...r, source: 'car_case_repository' }))
+
+        return [...vectorResults, ...extras]
       }
     } catch (rpcErr) {
       console.warn('[suggestionService] match_car_cases RPC failed, falling back to query:', rpcErr.message)
@@ -184,12 +200,28 @@ export async function fetchQddrCaseCandidates(embedding = null) {
           }
         }
 
-        return data.map(d => ({
+        const vectorResults = data.map(d => ({
           ...d,
           defect_categories: d.defect_categories ?? categoriesById[d.id] ?? null,
           similarity: d.similarity ?? 0,
           source: 'qddr_case_repository'
         }))
+
+        // Supplement with unembedded (backfilled) cases so they are never permanently hidden
+        const { data: unembedded } = await supabase
+          .from('qddr_case_repository')
+          .select('id, reference_no, reason_of_discrepancy, material_description, corrective_action, preventive_action, defect_categories, effectiveness_score')
+          .is('embedding', null)
+          .not('corrective_action', 'is', null)
+          .order('effectiveness_score', { ascending: false })
+          .limit(20)
+
+        const seenIds = new Set(vectorResults.map(r => r.id))
+        const extras = (unembedded || [])
+          .filter(r => !seenIds.has(r.id))
+          .map(r => ({ ...r, source: 'qddr_case_repository' }))
+
+        return [...vectorResults, ...extras]
       }
     } catch (rpcErr) {
       console.warn('[suggestionService] match_qddr_cases RPC failed, falling back to query:', rpcErr.message)

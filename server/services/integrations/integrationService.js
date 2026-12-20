@@ -715,7 +715,20 @@ export function signWebhookPayload(payloadObj, secret) {
 export async function dispatchClosedQddrToInventoryIntegration(qddr) {
   try {
     await ensureIntegrationSchema()
-    if (!qddr) return
+    if (!qddr || !qddr.id) return null
+
+    // Idempotency guard: prevent double stock deduction if this QDDR was already pushed/acknowledged
+    const { data: currentSyncRow } = await supabase
+      .from('qddr_reports')
+      .select('inventory_sync_status')
+      .eq('id', qddr.id)
+      .maybeSingle()
+
+    const currentSyncStatus = String(currentSyncRow?.inventory_sync_status || qddr.inventory_sync_status || '').toLowerCase()
+    if (currentSyncStatus === 'pushed' || currentSyncStatus === 'acknowledged') {
+      logger.info(`[integrationService] Skipping duplicate stock deduction for QDDR #${qddr.id} (status: ${currentSyncStatus})`)
+      return { skipped: true, reason: `already_${currentSyncStatus}` }
+    }
 
     const sanitizedPayload = buildSanitizedClosedQddrPayload(qddr)
     const affectedQty = Math.max(0, Number(qddr.qty) || 0)
@@ -810,15 +823,6 @@ export async function dispatchClosedQddrToInventoryIntegration(qddr) {
       }
     }
 
-    // Update QDDR sync timestamp
-    await supabase
-      .from('qddr_reports')
-      .update({
-        inventory_sync_status: 'pushed',
-        inventory_synced_at: new Date().toISOString()
-      })
-      .eq('id', qddr.id)
-
     await logIntegrationEvent({
       direction: 'outbound',
       channel: 'api_push',
@@ -840,7 +844,11 @@ export async function dispatchClosedQddrToInventoryIntegration(qddr) {
       .select('*')
       .eq('is_active', true)
 
+    let webhookAttempts = 0
+    let webhookFailures = 0
+
     for (const wh of activeWebhooks || []) {
+      webhookAttempts++
       const signed = signWebhookPayload(
         { ...sanitizedPayload, stock_adjustment: stockDeductedInfo },
         wh.secret_token
@@ -881,6 +889,8 @@ export async function dispatchClosedQddrToInventoryIntegration(qddr) {
         deliveryStatus = 'failed'
       }
 
+      if (deliveryStatus === 'failed') webhookFailures++
+
       await supabase
         .from('integration_webhooks')
         .update({
@@ -905,7 +915,17 @@ export async function dispatchClosedQddrToInventoryIntegration(qddr) {
       })
     }
 
-    return { sanitizedPayload, stockDeductedInfo }
+    // Update QDDR sync status AFTER stock deduction & webhook deliveries complete
+    const finalSyncStatus = (webhookAttempts > 0 && webhookFailures === webhookAttempts) ? 'failed' : 'pushed'
+    await supabase
+      .from('qddr_reports')
+      .update({
+        inventory_sync_status: finalSyncStatus,
+        inventory_synced_at: new Date().toISOString()
+      })
+      .eq('id', qddr.id)
+
+    return { sanitizedPayload, stockDeductedInfo, syncStatus: finalSyncStatus }
   } catch (err) {
     logger.error(`[integrationService] dispatchClosedQddrToInventoryIntegration error: ${err.message}`)
     return null
@@ -938,7 +958,7 @@ export async function getClosedQddrsForExternalApi({ onlyUnsynced = false, limit
     .limit(Math.min(200, Math.max(1, Number(limit) || 50)))
 
   if (onlyUnsynced) {
-    query = query.neq('inventory_sync_status', 'acknowledged')
+    query = query.or('inventory_sync_status.is.null,inventory_sync_status.neq.acknowledged')
   }
 
   const { data, error } = await query
@@ -965,7 +985,7 @@ export async function acknowledgeClosedQddrStockDeduction({ idOrRef, keyPrefix =
   await ensureIntegrationSchema()
   const raw = String(idOrRef || '').trim()
 
-  let query = supabase.from('qddr_reports').select('id, reference_no, qty')
+  let query = supabase.from('qddr_reports').select('id, reference_no, qty, status')
   if (/^\d+$/.test(raw)) {
     query = query.eq('id', Number(raw))
   } else {
@@ -977,6 +997,11 @@ export async function acknowledgeClosedQddrStockDeduction({ idOrRef, keyPrefix =
   if (!qddr) {
     const err = new Error(`QDDR "${raw}" not found.`)
     err.status = 404
+    throw err
+  }
+  if (String(qddr.status || '').toLowerCase() !== 'closed') {
+    const err = new Error(`QDDR "${qddr.reference_no || raw}" is not closed and cannot be acknowledged for stock deduction.`)
+    err.status = 400
     throw err
   }
 
@@ -1013,7 +1038,7 @@ export async function listIntegrationLogs(limit = 50) {
     .from('integration_sync_logs')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(Math.min(200, Number(limit) || 50))
+    .limit(Math.min(200, Math.max(1, Number(limit) || 50)))
 
   if (error) throw error
   return data || []

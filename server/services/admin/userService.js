@@ -297,13 +297,14 @@ export async function deleteUserById(id, actorAuthId) {
     }
   }
 
-  const { error: dbError } = await supabase.from('users').delete().eq('id', id)
-  if (dbError) return { success: false, error: dbError.message, status: 500 }
+  // Delete Supabase Auth account first so a failed Auth deletion never leaves an orphaned Auth login
+  const { error: authError } = await supabase.auth.admin.deleteUser(existing.auth_id)
+  if (authError) return { success: false, error: authError.message, status: 500 }
 
   invalidateRbacCache(existing.auth_id)
 
-  const { error: authError } = await supabase.auth.admin.deleteUser(existing.auth_id)
-  if (authError) return { success: false, error: authError.message, status: 500 }
+  const { error: dbError } = await supabase.from('users').delete().eq('id', id)
+  if (dbError) return { success: false, error: dbError.message, status: 500 }
 
   const displayName =
     `${existing.first_name || ''} ${existing.last_name || ''}`.trim() ||
@@ -358,6 +359,25 @@ export async function updateUserById(id, { firstName, lastName, email, userName,
   }
 
   let updatedProfile = existing
+  let authUpdated = false
+  const prevAuthState = {}
+
+  if (hasServiceRole && existing.auth_id && (password || (email && email !== existing.email) || updates.status)) {
+    const adminUpdate = {}
+    if (password) adminUpdate.password = password
+    if (email && email !== existing.email) {
+      adminUpdate.email = email
+      prevAuthState.email = existing.email
+    }
+    if (updates.status) {
+      adminUpdate.ban_duration = updates.status === 'ACTIVE' ? 'none' : '876000h'
+      prevAuthState.ban_duration = String(existing.status || 'ACTIVE').toUpperCase() === 'ACTIVE' ? 'none' : '876000h'
+    }
+
+    const { error: authErr } = await supabase.auth.admin.updateUserById(existing.auth_id, adminUpdate)
+    if (authErr) return { profile: null, error: authErr.message, status: 500 }
+    authUpdated = true
+  }
 
   if (Object.keys(updates).length > 0) {
     const { data: profileData, error: profileError } = await supabase
@@ -367,19 +387,21 @@ export async function updateUserById(id, { firstName, lastName, email, userName,
       .select('id, first_name, last_name, user_name, email, contact_number, role_id, department_id, auth_id, status, site_id, position_id')
       .maybeSingle()
 
-    if (profileError) return { profile: null, error: profileError.message, status: 500 }
+    if (profileError) {
+      // Best-effort rollback of reversible Auth changes if DB update fails
+      if (authUpdated && Object.keys(prevAuthState).length > 0) {
+        try {
+          await supabase.auth.admin.updateUserById(existing.auth_id, prevAuthState)
+        } catch (rollbackErr) {
+          console.warn('Failed to roll back Supabase Auth update after DB failure:', rollbackErr?.message || rollbackErr)
+        }
+      }
+      return { profile: null, error: profileError.message, status: 500 }
+    }
     updatedProfile = profileData || updatedProfile
     invalidateRbacCache(existing.auth_id)
-  }
-
-  if (hasServiceRole && existing.auth_id && (password || (email && email !== existing.email) || updates.status)) {
-    const adminUpdate = {}
-    if (password) adminUpdate.password = password
-    if (email && email !== existing.email) adminUpdate.email = email
-    if (updates.status) adminUpdate.ban_duration = updates.status === 'ACTIVE' ? 'none' : '876000h'
-
-    const { error: authErr } = await supabase.auth.admin.updateUserById(existing.auth_id, adminUpdate)
-    if (authErr) return { profile: null, error: authErr.message, status: 500 }
+  } else if (authUpdated) {
+    invalidateRbacCache(existing.auth_id)
   }
 
   const auditUpdates = { ...updates }
@@ -511,23 +533,34 @@ export async function updateUserStatusById(id, status, actorAuthId, actorDbUser 
     }
   }
 
-  const { error: dbError } = await supabase
-    .from('users')
-    .update({ status: normalisedStatus })
-    .eq('id', id)
-
-  if (dbError) return { success: false, error: dbError.message, status: 500 }
-
-  invalidateRbacCache(existing.auth_id)
+  const prevBanDuration = String(existing.status || 'ACTIVE').toUpperCase() === 'ACTIVE' ? 'none' : '876000h'
 
   if (hasServiceRole && existing.auth_id) {
     const { error: authErr } = await supabase.auth.admin.updateUserById(existing.auth_id, {
       ban_duration: normalisedStatus === 'ACTIVE' ? 'none' : '876000h'
     })
     if (authErr) {
-      console.warn('Failed to update Supabase Auth ban_duration:', authErr.message)
+      return { success: false, error: `Failed to update authentication status: ${authErr.message}`, status: 500 }
     }
   }
+
+  const { error: dbError } = await supabase
+    .from('users')
+    .update({ status: normalisedStatus })
+    .eq('id', id)
+
+  if (dbError) {
+    if (hasServiceRole && existing.auth_id) {
+      try {
+        await supabase.auth.admin.updateUserById(existing.auth_id, { ban_duration: prevBanDuration })
+      } catch (rollbackErr) {
+        console.warn('Failed to roll back Supabase Auth ban_duration:', rollbackErr?.message || rollbackErr)
+      }
+    }
+    return { success: false, error: dbError.message, status: 500 }
+  }
+
+  invalidateRbacCache(existing.auth_id)
 
   try {
     await writeAudit({
@@ -543,7 +576,7 @@ export async function updateUserStatusById(id, status, actorAuthId, actorDbUser 
   return { success: true, error: null, status: 200 }
 }
 
-export async function createUsersBulk({ users, actorRoleName, actorAuthId }) {
+export async function createUsersBulk({ users, actorRoleName, actorAuthId, actorSiteId = null }) {
   if (!Array.isArray(users) || users.length === 0) {
     return { succeeded: [], failed: [], total: 0, error: 'No users provided for bulk import.' }
   }
@@ -671,6 +704,31 @@ export async function createUsersBulk({ users, actorRoleName, actorAuthId }) {
       }
     }
 
+    // Site isolation check: non-admins can only import users into their own assigned site
+    let effectiveSiteId = siteId ? Number(siteId) : null
+    if (!isActorAdmin) {
+      if (actorSiteId !== null && actorSiteId !== undefined) {
+        if (effectiveSiteId !== null && String(effectiveSiteId) !== String(actorSiteId)) {
+          failed.push({
+            row: rowNum,
+            email: cleanEmail,
+            userName: cleanUser,
+            error: 'You can only import users into your assigned site.'
+          })
+          continue
+        }
+        effectiveSiteId = Number(actorSiteId)
+      } else if (effectiveSiteId !== null) {
+        failed.push({
+          row: rowNum,
+          email: cleanEmail,
+          userName: cleanUser,
+          error: 'You do not have permission to assign users to a different site.'
+        })
+        continue
+      }
+    }
+
     // Create user in Auth + DB
     const { profile, error: createError } = await createUserWithAuth({
       firstName: cleanFirst,
@@ -681,7 +739,7 @@ export async function createUsersBulk({ users, actorRoleName, actorAuthId }) {
       contactNumber: cleanContact,
       roleId: roleId ? Number(roleId) : null,
       departmentId: departmentId ? Number(departmentId) : null,
-      siteId: siteId ? Number(siteId) : null,
+      siteId: effectiveSiteId,
       positionId: positionId ? Number(positionId) : null,
     })
 

@@ -160,11 +160,13 @@ export async function createUsersBulk(req, res) {
 
   const actorRoleName = req.dbUser?.role_name || ''
   const actorAuthId = getRequestActor(req)
+  const actorSiteId = req.dbUser?.site_id ?? null
 
   const result = await createUsersBulkService({
     users: rawList,
     actorRoleName,
     actorAuthId,
+    actorSiteId,
   })
 
   if (result.error) {

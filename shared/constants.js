@@ -13,7 +13,8 @@ export const REPORT_STATUS = {
 export const CAR_STATUS = {
   OPEN: 'open',
   UNDER_VERIFICATION: 'under_verification',
-  CLOSED: 'closed'
+  CLOSED: 'closed',
+  DELETED: 'deleted'
 };
 
 export const AUDIT_STATUS = {

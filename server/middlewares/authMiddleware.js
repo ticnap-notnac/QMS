@@ -22,9 +22,15 @@ export async function authMiddleware(req, res, next) {
       return res.status(401).json({ error: 'Your session has expired or is invalid. Please log in again.' })
     }
 
-    // Reject deactivated or inactive accounts immediately across all protected routes
-    const { profile } = await fetchUserRoleAndPermissions(user.id)
-    if (profile && profile.status && String(profile.status).toUpperCase() !== 'ACTIVE') {
+    // Fail closed when profile lookup errors, profile row is missing, or account is not ACTIVE
+    const { profile, error: profileError } = await fetchUserRoleAndPermissions(user.id)
+    if (profileError) {
+      return res.status(503).json({ error: 'Unable to verify your account status right now. Please try again shortly.' })
+    }
+    if (!profile) {
+      return res.status(403).json({ error: 'Your user profile could not be found or has been removed. Please contact an administrator.' })
+    }
+    if (profile.status && String(profile.status).toUpperCase() !== 'ACTIVE') {
       return res.status(403).json({ error: 'Your account is deactivated or inactive. Please contact an administrator.' })
     }
 

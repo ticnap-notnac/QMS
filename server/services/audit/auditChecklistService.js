@@ -126,26 +126,46 @@ export async function updateTemplate(id, { title, description, standardId, items
 
   if (tempError) throw tempError
 
-  const { error: deleteError } = await supabase
-    .from('audit_checklist_items')
-    .delete()
-    .eq('template_id', id)
-
-  if (deleteError) throw deleteError
-
-  if (items && items.length > 0) {
-    const checklistItems = items.map(item => ({
-      template_id: id,
-      clause_id: item.clause_id || null,
-      requirement: item.requirement || '',
-      what_to_look_for: item.what_to_look_for || ''
-    }))
-
-    const { error: itemsError } = await supabase
+  if (Array.isArray(items)) {
+    // Snapshot existing items so we can restore them if the new insert fails
+    const { data: previousItems } = await supabase
       .from('audit_checklist_items')
-      .insert(checklistItems)
+      .select('clause_id, requirement, what_to_look_for')
+      .eq('template_id', id)
 
-    if (itemsError) throw itemsError
+    const { error: deleteError } = await supabase
+      .from('audit_checklist_items')
+      .delete()
+      .eq('template_id', id)
+
+    if (deleteError) throw deleteError
+
+    if (items.length > 0) {
+      const checklistItems = items.map(item => ({
+        template_id: id,
+        clause_id: item.clause_id || null,
+        requirement: item.requirement || '',
+        what_to_look_for: item.what_to_look_for || ''
+      }))
+
+      const { error: itemsError } = await supabase
+        .from('audit_checklist_items')
+        .insert(checklistItems)
+
+      if (itemsError) {
+        if (Array.isArray(previousItems) && previousItems.length > 0) {
+          await supabase
+            .from('audit_checklist_items')
+            .insert(previousItems.map((prev) => ({
+              template_id: id,
+              clause_id: prev.clause_id || null,
+              requirement: prev.requirement || '',
+              what_to_look_for: prev.what_to_look_for || ''
+            })))
+        }
+        throw itemsError
+      }
+    }
   }
 
   return template

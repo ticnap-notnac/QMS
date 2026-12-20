@@ -393,8 +393,14 @@ export async function submitCapaReport({ carId, rootCauseAnalysis, correctiveAct
 
   await assertSameSiteOrAdmin(actorAuthId, existing.site_id, 'submit CAPA plans for CARs')
 
-  if (String(existing.status || '').toLowerCase() === CAR_STATUS.CLOSED) {
+  const existingStatus = String(existing.status || '').toLowerCase()
+  if (existingStatus === CAR_STATUS.CLOSED) {
     const err = new Error('Cannot submit a CAPA plan for a closed CAR report.')
+    err.status = 400
+    throw err
+  }
+  if (existingStatus === CAR_STATUS.DELETED) {
+    const err = new Error('Cannot submit a CAPA plan for a deleted CAR report.')
     err.status = 400
     throw err
   }
@@ -517,8 +523,8 @@ export async function verifyCarEffectiveness({ carId, outcome, notes, verificati
 
   const verifyUpdatePayload = encryptFields({
     verification_notes: notes,
-    verification_date: new Date().toISOString(),
-    verified_by: actorAuthId,
+    verification_date: outcome === 'effective' ? new Date().toISOString() : null,
+    verified_by: outcome === 'effective' ? actorAuthId : null,
     verification_rating: verificationRating ? String(verificationRating).trim() : null,
     status: status
   }, CAR_ENCRYPTED_FIELDS)
@@ -797,8 +803,15 @@ export async function restoreCarReport({ carId, actorAuthId }) {
 
   await assertSameSiteOrAdmin(actorAuthId, existing.site_id, 'restore CARs')
 
+  if (String(existing.status || '').trim().toLowerCase() !== CAR_STATUS.DELETED) {
+    const err = new Error('Only deleted CAR reports in the Recycle Bin can be restored.')
+    err.status = 400
+    throw err
+  }
+
+  const normalizedRating = String(existing.verification_rating || '').trim().toLowerCase()
   let restoredStatus = CAR_STATUS.OPEN
-  if (existing.verification_date && existing.verified_by) {
+  if (existing.verification_date && existing.verified_by && normalizedRating !== 'ineffective') {
     restoredStatus = CAR_STATUS.CLOSED
   } else if (existing.capa_submitted_at || (existing.root_cause_analysis && existing.corrective_action)) {
     restoredStatus = CAR_STATUS.UNDER_VERIFICATION
@@ -907,6 +920,12 @@ export async function updateCarReport({ carId, body = {}, actorAuthId }) {
   }
 
   await assertSameSiteOrAdmin(actorAuthId, existingCar.site_id, 'edit CARs')
+
+  if (String(existingCar.status || '').trim().toLowerCase() === CAR_STATUS.DELETED) {
+    const err = new Error('Cannot edit a deleted CAR report. Restore it from the Recycle Bin first.')
+    err.status = 400
+    throw err
+  }
 
   const payload = {}
 

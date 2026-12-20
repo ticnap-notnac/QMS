@@ -507,8 +507,28 @@ export async function updateQddrReport({ id, body, actorAuthId }) {
     status
   } = body || {}
 
-  const requestedStatus = status !== undefined ? String(status || '').trim().toLowerCase() : undefined
+  const requestedStatus = (status !== undefined && status !== null && String(status).trim() !== '')
+    ? String(status).trim().toLowerCase()
+    : undefined
   const currentStatus = String(existing.status || 'open').trim().toLowerCase()
+
+  if (currentStatus === 'deleted') {
+    const err = new Error('Cannot update a deleted QDDR report. Restore it from the Recycle Bin first.')
+    err.status = 400
+    throw err
+  }
+
+  if (requestedStatus !== undefined && !['open', 'closed'].includes(requestedStatus)) {
+    const err = new Error('Invalid QDDR status. Only "open" or "closed" are permitted.')
+    err.status = 400
+    throw err
+  }
+
+  if (currentStatus === 'closed' && requestedStatus === 'open') {
+    const err = new Error('Closed QDDR reports cannot be reopened.')
+    err.status = 400
+    throw err
+  }
 
   if (requestedStatus === 'closed' && currentStatus !== 'closed' && caller) {
     const normalizedRole = String(caller.role_name || '').trim().toLowerCase()
@@ -538,7 +558,8 @@ export async function updateQddrReport({ id, body, actorAuthId }) {
   if (approved_by !== undefined) updates.approved_by = approvedById
   if (noted_by !== undefined) updates.noted_by = notedById
   if (leader !== undefined) updates.leader = leaderId
-  if (status !== undefined) updates.status = status
+  if (requestedStatus !== undefined) updates.status = requestedStatus
+  updates.updated_at = new Date().toISOString()
 
   const encryptedUpdates = encryptFields(updates, QDDR_ENCRYPTED_FIELDS)
   const { data: rawData, error } = await supabase
@@ -584,7 +605,7 @@ export async function updateQddrReport({ id, body, actorAuthId }) {
 export async function softDeleteQddrReport({ id, actorAuthId }) {
   const { data: existing, error: findError } = await supabase
     .from('qddr_reports')
-    .select('id, site_id')
+    .select('id, site_id, status')
     .eq('id', id)
     .maybeSingle()
 
@@ -641,7 +662,7 @@ export async function softDeleteQddrReport({ id, actorAuthId }) {
 export async function restoreQddrReport({ id, actorAuthId }) {
   const { data: existing, error: findError } = await supabase
     .from('qddr_reports')
-    .select('id, site_id')
+    .select('id, site_id, status')
     .eq('id', id)
     .maybeSingle()
 
@@ -649,6 +670,12 @@ export async function restoreQddrReport({ id, actorAuthId }) {
   if (!existing) {
     const err = new Error('QDDR report not found')
     err.status = 404
+    throw err
+  }
+
+  if (String(existing.status || '').trim().toLowerCase() !== 'deleted') {
+    const err = new Error('Only deleted QDDR reports in the Recycle Bin can be restored.')
+    err.status = 400
     throw err
   }
 
@@ -698,7 +725,7 @@ export async function restoreQddrReport({ id, actorAuthId }) {
 export async function permanentDeleteQddrReport({ id, actorAuthId }) {
   const { data: existing, error: findError } = await supabase
     .from('qddr_reports')
-    .select('id, site_id')
+    .select('id, site_id, status')
     .eq('id', id)
     .maybeSingle()
 
@@ -706,6 +733,12 @@ export async function permanentDeleteQddrReport({ id, actorAuthId }) {
   if (!existing) {
     const err = new Error('QDDR report not found')
     err.status = 404
+    throw err
+  }
+
+  if (String(existing.status || '').trim().toLowerCase() !== 'deleted') {
+    const err = new Error('Only deleted QDDR reports in the Recycle Bin can be permanently deleted.')
+    err.status = 400
     throw err
   }
 
@@ -752,7 +785,7 @@ export async function permanentDeleteQddrReport({ id, actorAuthId }) {
 export async function editQddrReport({ id, body = {}, actorAuthId }) {
   const { data: existing, error: findError } = await supabase
     .from('qddr_reports')
-    .select('id, site_id')
+    .select('id, site_id, status')
     .eq('id', id)
     .maybeSingle()
 
@@ -760,6 +793,12 @@ export async function editQddrReport({ id, body = {}, actorAuthId }) {
   if (!existing) {
     const err = new Error('QDDR report not found')
     err.status = 404
+    throw err
+  }
+
+  if (String(existing.status || '').trim().toLowerCase() !== 'deleted') {
+    const err = new Error('Only deleted QDDR reports in the Recycle Bin can be restored.')
+    err.status = 400
     throw err
   }
 

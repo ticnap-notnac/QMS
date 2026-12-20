@@ -14,7 +14,8 @@ export async function fetchUserRoleAndPermissions(authId) {
       .eq('auth_id', targetAuthId)
       .maybeSingle()
 
-    if (error || !profile) return { profile: null, roleName: null, permissions: null }
+    if (error) return { profile: null, roleName: null, permissions: null, error }
+    if (!profile) return { profile: null, roleName: null, permissions: null, error: null }
 
     let resolvedRoleId = profile.role_id || profile.positions?.role_id || null
     let roleName = profile.roles?.role_name || profile.positions?.roles?.role_name || null

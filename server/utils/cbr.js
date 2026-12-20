@@ -268,13 +268,13 @@ export async function extractKeywordsWithLLM(text, apiKey) {
     const data = await response.json()
     const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text || ''
 
-    const keywords = resultText
-      .split(',')
-      .map(k => normalizeToken(k.trim().toLowerCase().replace(/[^a-z0-9]/g, '')))
-      .filter(k => k.length > 2 && !STOPWORDS.has(k))
+    // Tokenize LLM phrases using the exact same single-word normalizer as local extractKeywords()
+    // so Jaccard similarity against candidate reports compares identical token spaces.
+    const llmTokens = extractKeywords(resultText)
+    const localTokens = extractKeywords(text)
 
-    if (keywords.length === 0) return extractKeywords(text)
-    return new Set(keywords)
+    if (llmTokens.size === 0) return localTokens
+    return new Set([...llmTokens, ...localTokens])
   } catch (err) {
     console.warn('Error during LLM keyword extraction, falling back:', err)
     return extractKeywords(text)

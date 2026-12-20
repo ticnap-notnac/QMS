@@ -17,7 +17,13 @@ export const updateQddrSchema = z.object({
     approved_by: z.union([z.string(), z.number()]).optional().nullable(),
     noted_by: z.union([z.string(), z.number()]).optional().nullable(),
     leader: z.union([z.string(), z.number()]).optional().nullable(),
-    status: z.string().optional().nullable(),
+    status: z.string()
+      .transform((val) => val.trim().toLowerCase())
+      .refine((val) => ['open', 'closed'].includes(val), {
+        message: 'Status must be either "open" or "closed"'
+      })
+      .optional()
+      .nullable(),
     evidence_urls: z.array(z.string()).optional().nullable(),
   }).passthrough()
 })
