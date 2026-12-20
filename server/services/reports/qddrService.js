@@ -796,8 +796,8 @@ export async function editQddrReport({ id, body = {}, actorAuthId }) {
     throw err
   }
 
-  if (String(existing.status || '').trim().toLowerCase() !== 'deleted') {
-    const err = new Error('Only deleted QDDR reports in the Recycle Bin can be restored.')
+  if (String(existing.status || '').trim().toLowerCase() === 'deleted') {
+    const err = new Error('Deleted QDDR reports in the Recycle Bin cannot be edited. Restore the report first.')
     err.status = 400
     throw err
   }
