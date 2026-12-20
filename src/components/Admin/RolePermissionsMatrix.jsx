@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Shield, Check, RefreshCw, Save, Lock, Layout, CheckSquare } from 'lucide-react'
+import { Shield, RefreshCw, Save, Layout, CheckSquare } from 'lucide-react'
 import { updateRolePermissions } from '@/services/roleService'
 import Toast from '@/components/UI/Toast.jsx'
 import '@/pages/AdminPanel.css'

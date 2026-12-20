@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function useDirtyState(initialData = {}) {
   const [data, setData] = useState(initialData);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { X, ClipboardCheck, AlertTriangle, FileText, GraduationCap } from 'lucide-react'
 
 export function ISOModulesModal({

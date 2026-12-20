@@ -1,10 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { isAdminRole } from '../utils/roleUtils.js'
-import { Folder, FileText, Search, ArrowLeft, AlertCircle, ChevronDown, ChevronRight, Download, Terminal, ShieldAlert, Share2, Settings, File, Eye, X, Calendar, SlidersHorizontal, Trash2, RotateCcw, RefreshCw, Clock, AlertTriangle, FileCheck, Layers, LayoutGrid, LayoutList, List } from 'lucide-react'
+import { Folder, FileText, Search, ArrowLeft, ChevronRight, Download, Terminal, ShieldAlert, File, Eye, X, Calendar, SlidersHorizontal, Trash2, RotateCcw, RefreshCw, Clock, AlertTriangle, FileCheck, Layers, LayoutGrid, LayoutList, List } from 'lucide-react'
 import SystemLogsPanel from './Panels/SystemLogsPanel.jsx'
 import { supabase } from '../utils/supabase'
 import CARPrintTemplate from './Print/CARPrintTemplate.jsx'
-import NCRPrintTemplate from './Print/NCRPrintTemplate.jsx'
 import QDDRPrintTemplate from './Print/QDDRPrintTemplate.jsx'
 import DCCReportDetailsModal from './Modals/DCCReportDetailsModal.jsx'
 import ImageLightboxModal from './Modals/ImageLightboxModal.jsx'
@@ -2160,7 +2159,6 @@ export default function DCCFolderContent({
       {/* Hidden Print Templates for PDF Generation */}
       <div style={{ position: 'absolute', top: '-9999px', left: '-9999px', opacity: 0, pointerEvents: 'none' }}>
         {downloadingType === 'CAR' && <CARPrintTemplate ref={carPrintRef} report={downloadingReport} />}
-        {downloadingType === 'NCR' && <NCRPrintTemplate ref={ncrPrintRef} report={downloadingReport} />}
         {downloadingType === 'QDDR' && <QDDRPrintTemplate ref={qddrPrintRef} report={downloadingReport} />}
       </div>
     </div>

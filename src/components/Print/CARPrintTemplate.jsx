@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react'
+import { forwardRef } from 'react'
 import './print.css'
 
 const CARPrintTemplate = forwardRef(({ report }, ref) => {

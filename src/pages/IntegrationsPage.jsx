@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   Key,
   Webhook,
@@ -14,7 +14,6 @@ import {
   Upload,
   RefreshCw,
   FileJson,
-  AlertCircle,
   CheckCircle2,
   Database,
   Activity
@@ -24,7 +23,6 @@ import AdminNavbar from '@/components/Navbars/AdminNavbar'
 import Toast from '@/components/UI/Toast.jsx'
 import { hasAdminPanelAccess } from '@/utils/roleUtils.js'
 import { request } from '@/lib/api'
-import { supabase } from '@/utils/supabase'
 import { API_BASE_URL } from '@/lib/api'
 import {
   fetchApiKeys,

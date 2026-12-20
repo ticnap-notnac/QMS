@@ -1,5 +1,3 @@
-import React from 'react'
-import { AlertTriangle } from 'lucide-react'
 
 export default function RecurringIssuesAlert({ clusters, onGenerateCar, onViewReports, isViewingReports }) {
   if (!clusters || clusters.length === 0) return null

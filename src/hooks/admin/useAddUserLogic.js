@@ -4,7 +4,7 @@ import useUserManager from '@/hooks/admin/useUserManager'
 import { createUser, updateUser, createUsersBulk } from '@/services/userService'
 import { supabase } from '@/utils/supabase'
 import { useAuth } from '@/hooks/user/useAuth'
-import { isSuperAdminRole, isAdminOrSuperAdminRole } from '@/utils/roleUtils.js'
+import { isAdminOrSuperAdminRole } from '@/utils/roleUtils.js'
 
 export default function useAddUserLogic({ currentUserRole } = {}) {
   const [searchQuery, setSearchQuery] = useState('')

@@ -1,4 +1,3 @@
-import React from 'react'
 import { X, FileText } from 'lucide-react'
 import { getLocalDateString } from '@/utils/date'
 

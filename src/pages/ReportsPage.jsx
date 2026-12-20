@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { SlidersHorizontal, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, FileCheck, AlertTriangle, ClipboardList } from 'lucide-react'
 import Toast from '@/components/UI/Toast'
 import ConfirmDialog from '@/components/Modals/ConfirmDialog'

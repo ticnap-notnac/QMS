@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { BookOpen, LoaderCircle, Calendar, Plus, CheckCircle, Clock, Trash2, Filter, Search, User, Users } from 'lucide-react'
+import { BookOpen, LoaderCircle, Calendar, Plus, CheckCircle, Clock, Trash2, Filter, Search, Users } from 'lucide-react'
 import SearchableDropdown from '../Forms/SearchableDropdown'
 import ConfirmDialog from '../Modals/ConfirmDialog'
 

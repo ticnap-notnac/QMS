@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react'
 import {
   generateAiSuggestionFromText,
   classifyDiscrepancyTags,
-  fetchJobStatus,
   scanBarcodeOrLabel,
   describeEvidenceWithAi
 } from '@/services/suggestionService'

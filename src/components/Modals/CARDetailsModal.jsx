@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { X as CloseIcon, Clipboard, CheckCircle, AlertTriangle, User, Calendar, Sparkles, Star } from 'lucide-react'
+import { X as CloseIcon, CheckCircle, AlertTriangle, User, Calendar, Sparkles, Star } from 'lucide-react'
 import { isAdminRole } from '@/utils/roleUtils.js'
 import { useAuth } from '@/hooks/user/useAuth'
 import { rateCarReport } from '@/services/carService'

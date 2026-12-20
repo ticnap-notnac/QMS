@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { logAction } from '@/services/logService'
 import { supabase } from '@/utils/supabase'
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { Edit2, Trash2, ChevronLeft, ChevronRight, Download, FileJson, CheckSquare, Search, X } from 'lucide-react'
+import { Edit2, Trash2, ChevronLeft, ChevronRight, Download, FileJson, Search, X } from 'lucide-react'
 import QDDRReportCard from '../Cards/QDDRReportCard.jsx'
 import StarRatingAction from '../UI/StarRatingAction.jsx'
 import { exportClosedQddrsToFile } from '@/services/integrationService'

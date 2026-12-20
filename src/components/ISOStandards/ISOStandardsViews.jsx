@@ -1,4 +1,4 @@
-import { LoaderCircle, Trash2, CheckCircle2, Pencil } from 'lucide-react'
+import { LoaderCircle, Trash2, Pencil } from 'lucide-react'
 
 export function AddStandardSection({
   standardForm,

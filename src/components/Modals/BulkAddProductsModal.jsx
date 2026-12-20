@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { Upload, Download, FileText, CheckCircle2, AlertCircle, LoaderCircle, Layers } from 'lucide-react'
+import { Upload, Download, CheckCircle2, AlertCircle, LoaderCircle, Layers } from 'lucide-react'
 import SubmissionLoadingOverlay from '../UI/SubmissionLoadingOverlay.jsx'
 
 export default function BulkAddProductsModal({

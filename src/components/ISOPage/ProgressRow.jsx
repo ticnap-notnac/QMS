@@ -1,4 +1,3 @@
-import React from 'react'
 import Tooltip from '../UI/Tooltip.jsx'
 
 export const ProgressRow = ({ label, tone, percent, icon }) => {

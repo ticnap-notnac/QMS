@@ -1,6 +1,5 @@
 import { useState, useCallback } from 'react'
 import * as dccService from '@/services/dccService'
-import { fetchAllReports } from '@/services/ncrService'
 import { submitCapaPlan, verifyCarPlan } from '@/services/carService'
 import { supabase } from '@/utils/supabase'
 
@@ -46,17 +45,7 @@ export function useDCCTaskReports({ carDetails } = {}) {
   }, [carDetails])
 
   const loadClosedNCRs = useCallback(async () => {
-    setLoadingNcr(true)
-    try {
-      const data = await fetchAllReports()
-      const closedReports = (data || []).filter((r) => r.status === 'CLOSED')
-      setNcrReports(closedReports)
-    } catch (err) {
-      console.error('[useDCCTaskReports] loadClosedNCRs error:', err?.message ?? err)
-      setNcrReports([])
-    } finally {
-      setLoadingNcr(false)
-    }
+    setNcrReports([])
   }, [])
 
   const loadClosedCARs = useCallback(async () => {

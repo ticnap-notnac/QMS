@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react'
 import { X, Book, HelpCircle, FileText, ExternalLink } from 'lucide-react'
 import './HelpSidebar.css'
 

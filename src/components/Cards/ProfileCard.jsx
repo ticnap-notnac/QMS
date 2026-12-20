@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 
 export default function ProfileCard({ userProfile = {}, userRole = 'employee', userPosition = '-', ...rest }) {
   const [currentTime, setCurrentTime] = useState(new Date())

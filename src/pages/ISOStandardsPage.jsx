@@ -1,4 +1,4 @@
-import { PlusCircle, Save, CheckCircle2, List } from 'lucide-react'
+import { PlusCircle, Save, List } from 'lucide-react'
 import SettingsNavbar from '@/components/Navbars/SettingsNavbar'
 import AdminNavbar from '@/components/Navbars/AdminNavbar'
 import Toast from '@/components/UI/Toast'

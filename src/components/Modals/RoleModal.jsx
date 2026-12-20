@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react'
 import SubmissionLoadingOverlay from '../UI/SubmissionLoadingOverlay.jsx'
 
 export default function RoleModal({

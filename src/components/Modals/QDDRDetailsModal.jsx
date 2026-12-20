@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { X as CloseIcon, Clipboard, CheckCircle, User, Calendar, Sparkles, Star, Download, FileJson } from 'lucide-react'
+import { X as CloseIcon, CheckCircle, Sparkles, Star, Download, FileJson } from 'lucide-react'
 import SearchableDropdown from '../Forms/SearchableDropdown'
 import { generateAiSuggestionFromText } from '../../services/suggestionService'
 import { rateQddrReport } from '../../services/qddrService'

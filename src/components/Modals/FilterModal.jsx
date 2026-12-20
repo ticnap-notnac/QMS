@@ -4,7 +4,6 @@
  * Controlled filter panel for narrowing down NCR report dashboard entries.
  */
 
-import React from 'react'
 import { isAdminRole } from '@/utils/roleUtils.js'
 import { X, Filter } from 'lucide-react'
 
@@ -20,7 +19,7 @@ export default function FilterModal({
   onApply,
   userRole,
   userPermissions,
-  activeTab = 'ncr'
+  activeTab = 'car'
 }) {
   if (!isOpen) return null
 

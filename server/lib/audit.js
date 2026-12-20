@@ -8,7 +8,7 @@ export async function writeAudit({ level = 'audit', source, action, userAuthId =
     await supabase.from('system_logs').insert([payload])
   } catch (err) {
     // swallow logging errors but print a warning for server operators
-    // eslint-disable-next-line no-console
+     
     console.warn('writeAudit failed:', err?.message || err)
   }
 }

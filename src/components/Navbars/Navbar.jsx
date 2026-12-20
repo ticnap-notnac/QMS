@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { 
   Bell, 
   LayoutDashboard, 
@@ -8,7 +8,6 @@ import {
   Settings, 
   LogOut,
   User,
-  Users,
   Shield,
   ClipboardCheck
 } from 'lucide-react'

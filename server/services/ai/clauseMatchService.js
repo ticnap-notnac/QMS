@@ -1,6 +1,4 @@
 import { supabase } from '../../lib/supabase.js'
-import { CAR_STATUS } from '../../../shared/constants.js'
-import { extractKeywords, jaccardSimilarity } from '../../utils/cbr.js'
 
 const MAX_SUGGESTIONS = 5
 
