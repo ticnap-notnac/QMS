@@ -1,5 +1,11 @@
 import { X, FileText } from 'lucide-react'
-import { getLocalDateString } from '@/utils/date'
+
+function formatLocalDate(value) {
+  if (!value) return '—'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return String(value)
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+}
 
 export default function RecurringReportsModal({ isOpen, onClose, reports = [] }) {
   if (!isOpen) return null
@@ -56,7 +62,7 @@ export default function RecurringReportsModal({ isOpen, onClose, reports = [] })
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                 <strong>{report.reference_no}</strong>
                 <span style={{ fontSize: '13px', color: '#64748b' }}>
-                  {getLocalDateString(report.created_at)}
+                  {formatLocalDate(report.created_at)}
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: '14px', color: '#334155' }}>

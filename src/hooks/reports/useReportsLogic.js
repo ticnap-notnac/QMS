@@ -563,7 +563,7 @@ export function useReportsLogic({ currentUserId, userRole, userPermissions, auth
         if (qddrObj) {
           setActiveTab('qddr')
           setSelectedQddr(qddrObj)
-          setIsQddrDetailsOpen(true)
+          setIsQddrDetailsModalOpen(true)
           window.history.replaceState({}, document.title, window.location.pathname)
         }
       }

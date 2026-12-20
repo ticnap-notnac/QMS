@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileCheck, AlertTriangle } from 'lucide-react'
 import CARReportCard from '../Cards/CARReportCard.jsx'
 import QDDRReportCard from '../Cards/QDDRReportCard.jsx'
 import CARReportsList from './CARReportsList.jsx'
@@ -38,7 +38,7 @@ export default function MyReportsList({
       ...qddrReports.map(q => ({
         ...q,
         _reportType: 'qddr',
-        _sortTime: new Date(q.created_at || q.date ? `${q.date}T${q.time || '00:00:00'}` : 0).getTime()
+        _sortTime: new Date(q.created_at || (q.date ? `${q.date}T${q.time || '00:00:00'}` : 0)).getTime()
       }))
     ]
     return list.sort((a, b) => b._sortTime - a._sortTime)
