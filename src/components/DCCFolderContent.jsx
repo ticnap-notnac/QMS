@@ -1390,7 +1390,7 @@ export default function DCCFolderContent({
                                     Affected Qty
                                   </div>
                                   <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1e293b' }}>
-                                    {doc.affected_qty || '—'}
+                                    {doc.affected_quantity ?? doc.affected_qty ?? '—'}
                                   </div>
                                 </div>
                               </>
@@ -1441,7 +1441,7 @@ export default function DCCFolderContent({
                                     Affected Qty
                                   </div>
                                   <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1e293b' }}>
-                                    {doc.quantity || '—'}
+                                    {doc.qty ?? doc.quantity ?? '—'}
                                   </div>
                                 </div>
                               </>

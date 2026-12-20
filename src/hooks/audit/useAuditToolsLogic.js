@@ -1696,8 +1696,6 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
     handleCreateTemplate,
     handleUpdateTemplate,
     handleDeleteTemplate,
-    loading,
-    saving,
     // Real-Time Google Docs Collaboration Features
     collaborators,
     activeEditing,

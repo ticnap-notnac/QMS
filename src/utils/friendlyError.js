@@ -74,5 +74,9 @@ export function sanitizeErrorMessage(
  * @returns {string} - The safe fallback message.
  */
 export function friendlyError(err, fallbackMessage) {
+  const raw = typeof err === 'string' ? err : err?.message
+  if (raw && /network|failed to fetch|timeout|econnrefused|load failed/i.test(raw)) {
+    return 'Unable to reach the server right now. Please check your connection and try again.'
+  }
   return fallbackMessage
 }

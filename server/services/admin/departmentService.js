@@ -78,6 +78,7 @@ export async function deleteDepartment({ id, actorAuthId }) {
     .maybeSingle()
 
   if (fetchError) return { success: false, error: fetchError }
+  if (!existing) return { success: false, error: { message: 'Department not found.' }, status: 404 }
 
   const { error } = await supabase.from('departments').delete().eq('id', id)
 

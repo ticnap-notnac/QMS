@@ -18,7 +18,10 @@ export default function SearchForm({ value, onChange, onSubmit, placeholder = 'S
     setLocal(v)
     if (debounceMs > 0) {
       clearTimeout(timer.current)
-      timer.current = setTimeout(() => onChange(v), debounceMs)
+      timer.current = setTimeout(() => {
+        timer.current = null
+        onChange(v)
+      }, debounceMs)
     } else {
       onChange(v)
     }

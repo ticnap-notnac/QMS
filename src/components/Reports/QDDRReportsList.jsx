@@ -473,7 +473,7 @@ export default function QDDRReportsList({
                             myRating={qddr.my_rating}
                             averageRating={qddr.average_rating}
                             ratingsCount={qddr.ratings_count}
-                            onRate={(rating) => onRateQddr && onRateQddr(qddr.id, rating)}
+                            onRate={onRateQddr ? (rating) => onRateQddr(qddr.id, rating) : undefined}
                           />
                         ) : canEdit ? (
                           <div className="action-btn-row" style={{ marginTop: 0 }}>

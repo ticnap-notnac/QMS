@@ -629,7 +629,12 @@ export function AuditSchedulesTab({
                 <SearchableDropdown
                   label="Lead Auditor"
                   value={auditorSearchValue}
-                  onValueChange={setAuditorSearchValue}
+                  onValueChange={(val) => {
+                    setAuditorSearchValue(val)
+                    if (!String(val || '').trim()) {
+                      setAuditorId('')
+                    }
+                  }}
                   options={auditorOptions}
                   placeholder="Search and select lead auditor..."
                   onSelectOption={(option) => {

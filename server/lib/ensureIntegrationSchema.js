@@ -4,6 +4,7 @@ import logger from '../utils/logger.js'
 const { Pool } = pg
 
 let schemaEnsured = false
+let schemaEnsurePromise = null
 let poolInstance = null
 
 export function getPgPool() {
@@ -35,12 +36,15 @@ export function getPgPool() {
  */
 export async function ensureIntegrationSchema() {
   if (schemaEnsured) return true
+  if (schemaEnsurePromise) return schemaEnsurePromise
 
   const pool = getPgPool()
   if (!pool) {
     logger.warn('[integrationSchema] No DATABASE_URL configured; skipping auto-DDL migration.')
     return false
   }
+
+  schemaEnsurePromise = (async () => {
 
   const ddl = `
     CREATE TABLE IF NOT EXISTS public.api_keys (
@@ -184,5 +188,10 @@ export async function ensureIntegrationSchema() {
   } catch (err) {
     logger.warn(`[integrationSchema] Auto-DDL warning: ${err.message}`)
     return false
+  } finally {
+    schemaEnsurePromise = null
   }
+  })()
+
+  return schemaEnsurePromise
 }

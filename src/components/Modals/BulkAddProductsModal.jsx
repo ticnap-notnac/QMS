@@ -197,11 +197,16 @@ export default function BulkAddProductsModal({
       productTypeId: item.productTypeId || null
     }))
 
-    await onSubmit(payload)
-    setTextInput('')
-    setCsvItems([])
-    setCsvFileName('')
-    setSelectedProductTypeId('')
+    try {
+      const result = await onSubmit(payload)
+      if (result === false) return
+      setTextInput('')
+      setCsvItems([])
+      setCsvFileName('')
+      setSelectedProductTypeId('')
+    } catch (err) {
+      setValidationError(err?.message || 'Failed to add products. Please review and try again.')
+    }
   }
 
   if (!isOpen) return null
@@ -224,7 +229,7 @@ export default function BulkAddProductsModal({
               Bulk Add Products
             </h2>
           </div>
-          <button className="modal-close" type="button" onClick={onClose} aria-label="Close dialog">
+          <button className="modal-close" type="button" onClick={handleModalClose} aria-label="Close dialog">
             ×
           </button>
         </div>
@@ -455,7 +460,7 @@ export default function BulkAddProductsModal({
             <button
               type="button"
               className="btn-secondary-light"
-              onClick={onClose}
+              onClick={handleModalClose}
               disabled={loading}
             >
               Cancel

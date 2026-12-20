@@ -1266,6 +1266,7 @@ Return ONLY valid JSON in this exact format:
       let query = supabase
         .from('qddr_reports')
         .select('material_code, material_description, batch_code_su_number')
+        .neq('status', 'deleted')
         .order('created_at', { ascending: false })
         .limit(1)
 

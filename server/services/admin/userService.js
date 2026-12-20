@@ -203,7 +203,11 @@ export async function createUserWithAuth({ firstName, lastName, email, password,
   if (userName) profileUpdates.user_name = userName
 
   if (Object.keys(profileUpdates).length > 0) {
-    await supabase.from('users').update(profileUpdates).eq('auth_id', authData.user.id)
+    const { error: updateErr } = await supabase.from('users').update(profileUpdates).eq('auth_id', authData.user.id)
+    if (updateErr) {
+      await supabase.auth.admin.deleteUser(authData.user.id).catch(() => {})
+      return { authUser: null, profile: null, error: updateErr.message || 'Failed to populate user profile.', status: 500 }
+    }
   }
 
   let { data: profileData, error: profileError } = await supabase
@@ -488,6 +492,8 @@ export async function updateMyProfile(authId, { first_name, last_name, user_name
     .maybeSingle()
 
   if (error) return { data: null, error: error.message, status: 500 }
+
+  invalidateRbacCache(authId)
 
   return {
     data: decryptFields(data, USER_ENCRYPTED_FIELDS),
@@ -792,7 +798,6 @@ export async function createUsersBulk({ users, actorRoleName, actorAuthId, actor
   }
 
   if (succeeded.length > 0) {
-    invalidateRbacCache()
     try {
       await writeAudit({
         level: 'audit',

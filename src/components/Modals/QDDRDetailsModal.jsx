@@ -366,7 +366,12 @@ export default function QDDRDetailsModal({
                       key={idx}
                       onClick={(e) => {
                         e.stopPropagation()
-                        setLightboxIndex(idx)
+                        const imgUrls = qddr.evidence_urls.filter((u) => {
+                          const l = String(u || '').toLowerCase()
+                          return /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(l) || l.startsWith('data:image/')
+                        })
+                        const mappedIdx = imgUrls.indexOf(url)
+                        setLightboxIndex(mappedIdx >= 0 ? mappedIdx : 0)
                       }}
                       title="Click to expand image"
                       style={{

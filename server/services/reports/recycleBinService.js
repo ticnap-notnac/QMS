@@ -45,6 +45,7 @@ export async function purgeExpiredRecycleBinReports(retentionDays = RECYCLE_BIN_
       .from('car_reports')
       .delete()
       .in('id', carIds)
+      .eq('status', 'deleted')
 
     if (carDelErr) {
       throw carDelErr
@@ -69,6 +70,7 @@ export async function purgeExpiredRecycleBinReports(retentionDays = RECYCLE_BIN_
       .from('qddr_reports')
       .delete()
       .in('id', qddrIds)
+      .eq('status', 'deleted')
 
     if (qddrDelErr) {
       throw qddrDelErr

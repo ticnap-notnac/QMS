@@ -299,7 +299,7 @@ export default function CARReportsList({
                                     myRating={car.my_rating}
                                     averageRating={car.average_rating}
                                     ratingsCount={car.ratings_count}
-                                    onRate={(rating) => onRateCar && onRateCar(car.id, rating)}
+                                    onRate={onRateCar ? (rating) => onRateCar(car.id, rating) : undefined}
                                   />
                                 ) : canEdit ? (
                                   <div className="action-btn-row" style={{ marginTop: 0 }}>

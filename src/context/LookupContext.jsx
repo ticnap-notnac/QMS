@@ -55,42 +55,65 @@ export function LookupProvider({ children }) {
     setLoading(true)
     setError('')
     try {
-      const [r, d, s, p, prod] = await Promise.all([
+      const results = await Promise.allSettled([
         loadRolesController(),
         loadDepartmentsController(),
         fetchSites(),
         fetchPositions(),
-        fetchProducts().catch(() => []),
+        fetchProducts(),
         resolveUserSite(session),
       ])
-      // If a reload unexpectedly returns empty arrays but we already have values,
-      // preserve the existing lookups to avoid wiping the UI due to a transient API glitch.
-      setRoles((prev) => {
-        const next = r || []
-        if (next.length === 0 && Array.isArray(prev) && prev.length > 0) {
-          console.warn('Lookup reload returned no roles; preserving existing roles')
-          return prev
-        }
-        return next
-      })
-      setDepartments((prev) => {
-        const next = d || []
-        if (next.length === 0 && Array.isArray(prev) && prev.length > 0) {
-          console.warn('Lookup reload returned no departments; preserving existing departments')
-          return prev
-        }
-        return next
-      })
-      setSites(Array.isArray(s) ? s : [])
-      setPositions(Array.isArray(p) ? p : [])
-      setProducts(Array.isArray(prod) ? prod : [])
+
+      const [rRes, dRes, sRes, pRes, prodRes] = results
+      let anyFailed = false
+
+      if (rRes.status === 'fulfilled') {
+        const next = rRes.value || []
+        setRoles((prev) => {
+          if (next.length === 0 && Array.isArray(prev) && prev.length > 0) {
+            console.warn('Lookup reload returned no roles; preserving existing roles')
+            return prev
+          }
+          return next
+        })
+      } else {
+        anyFailed = true
+      }
+
+      if (dRes.status === 'fulfilled') {
+        const next = dRes.value || []
+        setDepartments((prev) => {
+          if (next.length === 0 && Array.isArray(prev) && prev.length > 0) {
+            console.warn('Lookup reload returned no departments; preserving existing departments')
+            return prev
+          }
+          return next
+        })
+      } else {
+        anyFailed = true
+      }
+
+      if (sRes.status === 'fulfilled' && Array.isArray(sRes.value)) {
+        setSites(sRes.value)
+      } else if (sRes.status === 'rejected') {
+        anyFailed = true
+      }
+
+      if (pRes.status === 'fulfilled' && Array.isArray(pRes.value)) {
+        setPositions(pRes.value)
+      } else if (pRes.status === 'rejected') {
+        anyFailed = true
+      }
+
+      if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value)) {
+        setProducts(prodRes.value)
+      }
+
+      if (anyFailed) {
+        setError('Some reference data could not be refreshed. Existing cached values were preserved.')
+      }
     } catch (err) {
       console.error('Lookup reload error:', err)
-      setRoles([])
-      setDepartments([])
-      setSites([])
-      setPositions([])
-      setProducts([])
       setError('We could not load reference data (departments, roles, etc.). Please refresh the page.')
     } finally {
       setLoading(false)
