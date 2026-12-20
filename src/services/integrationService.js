@@ -48,10 +48,10 @@ export async function removeWebhookConfig(id) {
   })
 }
 
-export async function triggerTestWebhook({ target_url, secret_token }) {
+export async function triggerTestWebhook({ webhook_id, target_url, secret_token }) {
   return await request('/integrations/webhooks/test', {
     method: 'POST',
-    body: JSON.stringify({ target_url, secret_token })
+    body: JSON.stringify({ webhook_id, target_url, secret_token })
   })
 }
 

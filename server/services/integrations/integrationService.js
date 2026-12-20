@@ -1,10 +1,175 @@
 import crypto from 'crypto'
+import dns from 'dns/promises'
+import net from 'net'
 import { decryptFields, decryptRows, QDDR_ENCRYPTED_FIELDS } from '../../utils/crypto.js'
 import { supabase } from '../../lib/supabase.js'
 import { ensureIntegrationSchema } from '../../lib/ensureIntegrationSchema.js'
 import { hashApiKey } from '../../middlewares/apiKeyMiddleware.js'
 import { writeAudit } from '../../lib/audit.js'
 import logger from '../../utils/logger.js'
+
+const BLOCKED_HOSTNAMES = new Set([
+  'localhost',
+  'localhost.localdomain',
+  'metadata.google.internal',
+  'metadata',
+  'ip6-localhost',
+  'ip6-loopback'
+])
+
+export function isLoopbackSimulatorUrl(rawUrl) {
+  return String(rawUrl || '').includes('/simulator/webhook-receiver')
+}
+
+export function isBlockedIp(ip) {
+  if (!ip) return true
+  let addr = String(ip).trim().toLowerCase()
+  if (addr.startsWith('[') && addr.endsWith(']')) {
+    addr = addr.slice(1, -1)
+  }
+
+  // Handle IPv4-mapped IPv6 addresses (e.g., ::ffff:127.0.0.1 or ::ffff:7f00:1)
+  if (addr.startsWith('::ffff:')) {
+    const mapped = addr.slice(7)
+    if (net.isIPv4(mapped)) {
+      return isBlockedIp(mapped)
+    }
+    const hexParts = mapped.split(':')
+    if (hexParts.length === 2) {
+      const hi = parseInt(hexParts[0], 16)
+      const lo = parseInt(hexParts[1], 16)
+      if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+        const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`
+        return isBlockedIp(ipv4)
+      }
+    }
+    return true
+  }
+
+  if (net.isIPv4(addr)) {
+    const parts = addr.split('.').map(Number)
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true
+    const [a, b] = parts
+    if (a === 0) return true // 0.0.0.0/8
+    if (a === 10) return true // 10.0.0.0/8 (RFC 1918)
+    if (a === 100 && b >= 64 && b <= 127) return true // 100.64.0.0/10 (CGNAT)
+    if (a === 127) return true // 127.0.0.0/8 (loopback)
+    if (a === 169 && b === 254) return true // 169.254.0.0/16 (link-local / cloud metadata)
+    if (a === 172 && b >= 16 && b <= 31) return true // 172.16.0.0/12 (RFC 1918)
+    if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true // 192.0.0.0/24, 192.0.2.0/24
+    if (a === 192 && b === 168) return true // 192.168.0.0/16 (RFC 1918)
+    if (a === 198 && (b === 18 || b === 19)) return true // 198.18.0.0/15 (benchmark)
+    if (a >= 224) return true // multicast & reserved
+    return false
+  }
+
+  if (net.isIPv6(addr)) {
+    if (addr === '::' || addr === '::1') return true
+    if (addr.startsWith('fc') || addr.startsWith('fd')) return true // fc00::/7 (unique local)
+    if (/^fe[89ab]/i.test(addr)) return true // fe80::/10 (link-local)
+    if (addr.startsWith('ff')) return true // ff00::/8 (multicast)
+    return false
+  }
+
+  return true
+}
+
+/**
+ * Validates that a webhook target URL is a public http/https endpoint and does not
+ * resolve to loopback, private, link-local, or cloud-metadata IP addresses (SSRF protection).
+ */
+export async function assertSafeWebhookUrl(rawUrl, { resolveDns = true } = {}) {
+  const cleanUrl = String(rawUrl || '').trim()
+  if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
+    const err = new Error('A valid http:// or https:// Webhook Target URL is required.')
+    err.status = 400
+    throw err
+  }
+
+  let parsed
+  try {
+    parsed = new URL(cleanUrl)
+  } catch {
+    const err = new Error('Invalid Webhook Target URL format.')
+    err.status = 400
+    throw err
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    const err = new Error('Webhook Target URL must use http:// or https://.')
+    err.status = 400
+    throw err
+  }
+
+  // Built-in loopback simulator never performs an outbound fetch
+  if (isLoopbackSimulatorUrl(parsed.pathname)) {
+    return cleanUrl
+  }
+
+  if (parsed.username || parsed.password) {
+    const err = new Error('Webhook Target URL must not contain embedded credentials.')
+    err.status = 400
+    throw err
+  }
+
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase()
+  if (
+    !host ||
+    BLOCKED_HOSTNAMES.has(host) ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    const err = new Error('Webhook Target URL cannot target localhost or internal hostnames.')
+    err.status = 400
+    throw err
+  }
+
+  if (net.isIP(host)) {
+    if (isBlockedIp(host)) {
+      const err = new Error('Webhook Target URL cannot target private, loopback, or link-local IP addresses.')
+      err.status = 400
+      throw err
+    }
+    return cleanUrl
+  }
+
+  if (resolveDns) {
+    let records
+    try {
+      records = await dns.lookup(host, { all: true })
+    } catch {
+      const err = new Error(`Webhook host "${host}" could not be resolved.`)
+      err.status = 400
+      throw err
+    }
+    if (!Array.isArray(records) || records.length === 0) {
+      const err = new Error(`Webhook host "${host}" did not resolve to any IP address.`)
+      err.status = 400
+      throw err
+    }
+    for (const rec of records) {
+      if (isBlockedIp(rec.address)) {
+        const err = new Error('Webhook Target URL resolves to a restricted internal or private IP address.')
+        err.status = 400
+        throw err
+      }
+    }
+  }
+
+  return cleanUrl
+}
+
+function maskWebhookRow(row) {
+  if (!row) return row
+  const { secret_token, ...safeFields } = row
+  const preview = secret_token ? `${String(secret_token).slice(0, 10)}••••` : ''
+  return {
+    ...safeFields,
+    has_secret: Boolean(secret_token),
+    secret_preview: preview
+  }
+}
 
 const QDDR_DISCREPANCY_FLAGS = [
   'holes_punctures',
@@ -482,19 +647,25 @@ export async function listWebhooks() {
     .order('created_at', { ascending: false })
 
   if (error) throw error
-  return data || []
+  return (data || []).map(maskWebhookRow)
+}
+
+export async function getWebhookById(id) {
+  await ensureIntegrationSchema()
+  const { data, error } = await supabase
+    .from('integration_webhooks')
+    .select('id, name, target_url, secret_token, events, is_active')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (error) throw error
+  return data || null
 }
 
 export async function createOrUpdateWebhook({ name, targetUrl, secretToken, isActive = true }) {
   await ensureIntegrationSchema()
   const cleanName = String(name || 'Client Inventory Webhook').trim()
-  const cleanUrl = String(targetUrl || '').trim()
-
-  if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
-    const err = new Error('A valid http:// or https:// Webhook Target URL is required.')
-    err.status = 400
-    throw err
-  }
+  const cleanUrl = await assertSafeWebhookUrl(targetUrl)
 
   const secret = String(secretToken || '').trim() || `whsec_${crypto.randomBytes(16).toString('hex')}`
 
@@ -511,7 +682,7 @@ export async function createOrUpdateWebhook({ name, targetUrl, secretToken, isAc
     .maybeSingle()
 
   if (error) throw error
-  return data
+  return data ? { ...maskWebhookRow(data), secret_token: data.secret_token } : data
 }
 
 export async function deleteWebhook({ id }) {
@@ -576,25 +747,65 @@ export async function dispatchClosedQddrToInventoryIntegration(qddr) {
       }
 
       if (existingItem) {
-        const previousStock = Number(existingItem.current_stock_qty) || 0
-        const nextStock = Math.max(0, previousStock - affectedQty)
-        const nextDeducted = (Number(existingItem.deducted_qty) || 0) + affectedQty
+        // Atomic row-locked stock deduction via PostgreSQL RPC (prevents lost updates)
+        const { data: rpcRows, error: rpcErr } = await supabase.rpc('deduct_external_inventory_stock', {
+          p_item_id: existingItem.id,
+          p_qty: affectedQty,
+          p_qddr_ref: sanitizedPayload.reference_no
+        })
 
-        await supabase
-          .from('external_inventory_items')
-          .update({
-            current_stock_qty: nextStock,
-            deducted_qty: nextDeducted,
-            last_qddr_ref: sanitizedPayload.reference_no,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', existingItem.id)
+        const rpcRow = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows
+        if (!rpcErr && rpcRow) {
+          stockDeductedInfo = {
+            batch_code_su_number: rpcRow.batch_code_su_number || existingItem.batch_code_su_number,
+            previous_stock_qty: Number(rpcRow.previous_stock_qty) || 0,
+            deducted_qty: Number(rpcRow.deducted_amount) || affectedQty,
+            new_stock_qty: Number(rpcRow.new_stock_qty) || 0
+          }
+        } else {
+          // Fallback with optimistic concurrency retry if RPC is not yet deployed
+          let updatedRow = null
+          let currentSnapshot = existingItem
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const previousStock = Number(currentSnapshot.current_stock_qty) || 0
+            const nextStock = Math.max(0, previousStock - affectedQty)
+            const nextDeducted = (Number(currentSnapshot.deducted_qty) || 0) + affectedQty
 
-        stockDeductedInfo = {
-          batch_code_su_number: existingItem.batch_code_su_number,
-          previous_stock_qty: previousStock,
-          deducted_qty: affectedQty,
-          new_stock_qty: nextStock
+            const { data: casRow, error: casErr } = await supabase
+              .from('external_inventory_items')
+              .update({
+                current_stock_qty: nextStock,
+                deducted_qty: nextDeducted,
+                last_qddr_ref: sanitizedPayload.reference_no,
+                updated_at: new Date().toISOString()
+              })
+              .eq('id', currentSnapshot.id)
+              .eq('current_stock_qty', previousStock)
+              .select('id, batch_code_su_number, current_stock_qty, deducted_qty')
+              .maybeSingle()
+
+            if (!casErr && casRow) {
+              updatedRow = { previousStock, nextStock, batch: casRow.batch_code_su_number }
+              break
+            }
+
+            const { data: refreshed } = await supabase
+              .from('external_inventory_items')
+              .select('*')
+              .eq('id', currentSnapshot.id)
+              .maybeSingle()
+            if (!refreshed) break
+            currentSnapshot = refreshed
+          }
+
+          if (updatedRow) {
+            stockDeductedInfo = {
+              batch_code_su_number: updatedRow.batch || existingItem.batch_code_su_number,
+              previous_stock_qty: updatedRow.previousStock,
+              deducted_qty: affectedQty,
+              new_stock_qty: updatedRow.nextStock
+            }
+          }
         }
       }
     }
@@ -640,27 +851,32 @@ export async function dispatchClosedQddrToInventoryIntegration(qddr) {
 
       try {
         // Loopback simulator URL or external URL
-        if (wh.target_url.includes('/api/v1/external/simulator/webhook-receiver')) {
+        if (isLoopbackSimulatorUrl(wh.target_url)) {
           statusCode = 200
         } else {
+          await assertSafeWebhookUrl(wh.target_url)
           const controller = new AbortController()
           const timer = setTimeout(() => controller.abort(), 6000)
-          const res = await fetch(wh.target_url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-ResQ-Event': 'qddr.closed',
-              'X-ResQ-Signature': signed.signature,
-              'X-ResQ-Timestamp': signed.timestamp
-            },
-            body: signed.rawBody,
-            signal: controller.signal
-          })
-          clearTimeout(timer)
-          statusCode = res.status
-          if (!res.ok) deliveryStatus = 'failed'
+          try {
+            const res = await fetch(wh.target_url, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-ResQ-Event': 'qddr.closed',
+                'X-ResQ-Signature': signed.signature,
+                'X-ResQ-Timestamp': signed.timestamp
+              },
+              body: signed.rawBody,
+              redirect: 'error',
+              signal: controller.signal
+            })
+            statusCode = res.status
+            if (!res.ok) deliveryStatus = 'failed'
+          } finally {
+            clearTimeout(timer)
+          }
         }
-      } catch (whErr) {
+      } catch (_whErr) {
         statusCode = 0
         deliveryStatus = 'failed'
       }

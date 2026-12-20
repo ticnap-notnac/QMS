@@ -222,10 +222,13 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
     }
   }
 
-  const handleTestWebhook = async (url, secret) => {
+  const handleTestWebhook = async (url, secret, webhookId = null) => {
     setTestingWebhook(true)
     try {
-      const res = await triggerTestWebhook({ target_url: url || whUrl, secret_token: secret || whSecret })
+      const payload = webhookId
+        ? { webhook_id: webhookId }
+        : { target_url: url || whUrl, secret_token: secret || whSecret }
+      const res = await triggerTestWebhook(payload)
       const statusText = res?.http_status ? ` → HTTP ${res.http_status}` : ''
       setToast({
         message: `Signed webhook ping dispatched${statusText} (${res?.signature?.slice(0, 18)}...)`,
@@ -830,7 +833,7 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
                               <td style={{ fontWeight: 600 }}>{w.name}</td>
                               <td style={{ fontSize: '12px', wordBreak: 'break-all' }}><code>{w.target_url}</code></td>
                               <td><code>qddr.closed</code></td>
-                              <td><code>{String(w.secret_token || '').slice(0, 12)}...</code></td>
+                              <td><code>{w.secret_preview || (w.has_secret ? '••••••••' : '—')}</code></td>
                               <td style={{ fontSize: '12px' }}>
                                 {w.last_triggered_at ? new Date(w.last_triggered_at).toLocaleString() : 'Never'}
                               </td>
@@ -845,7 +848,7 @@ export default function IntegrationsPage({ userRole, userPermissions }) {
                                 <div style={{ display: 'inline-flex', gap: '6px' }}>
                                   <button
                                     type="button"
-                                    onClick={() => handleTestWebhook(w.target_url, w.secret_token)}
+                                    onClick={() => handleTestWebhook(w.target_url, null, w.id)}
                                     style={{
                                       padding: '4px 8px',
                                       fontSize: '11px',

@@ -7,13 +7,16 @@ import {
   listExternalInventoryItems,
   lookupExternalInventoryForQddr,
   listWebhooks,
+  getWebhookById,
   createOrUpdateWebhook,
   deleteWebhook,
   getClosedQddrsForExternalApi,
   acknowledgeClosedQddrStockDeduction,
   listIntegrationLogs,
   logIntegrationEvent,
-  signWebhookPayload
+  signWebhookPayload,
+  assertSafeWebhookUrl,
+  isLoopbackSimulatorUrl
 } from '../services/integrations/integrationService.js'
 
 // ─── Admin & Internal Handlers (JWT Auth) ────────────────────────────────────
@@ -106,7 +109,23 @@ export async function removeWebhook(req, res, next) {
 
 export async function testWebhookPing(req, res, next) {
   try {
-    const { target_url, secret_token } = req.body || {}
+    const { webhook_id, target_url, secret_token } = req.body || {}
+
+    let resolvedUrl = target_url
+    let resolvedSecret = secret_token
+    if (webhook_id) {
+      const stored = await getWebhookById(webhook_id)
+      if (!stored) {
+        return res.status(404).json({ error: 'Webhook not found.' })
+      }
+      resolvedUrl = stored.target_url
+      resolvedSecret = stored.secret_token
+    }
+
+    if (resolvedUrl) {
+      await assertSafeWebhookUrl(resolvedUrl)
+    }
+
     const testPayload = {
       event: 'webhook.test_ping',
       reference_no: 'QDDR-TEST-001',
@@ -119,17 +138,17 @@ export async function testWebhookPing(req, res, next) {
       discrepancy_types: ['crushed_dented'],
       timestamp: new Date().toISOString()
     }
-    const signed = signWebhookPayload(testPayload, secret_token || 'whsec_test_secret')
+    const signed = signWebhookPayload(testPayload, resolvedSecret || 'whsec_test_secret')
 
     let statusCode = 200
     let deliveryStatus = 'success'
     let deliveryError = null
 
-    if (target_url && /^https?:\/\//i.test(target_url) && !target_url.includes('/simulator/webhook-receiver')) {
+    if (resolvedUrl && !isLoopbackSimulatorUrl(resolvedUrl)) {
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 7000)
       try {
-        const controller = new AbortController()
-        const timeout = setTimeout(() => controller.abort(), 7000)
-        const response = await fetch(target_url, {
+        const response = await fetch(resolvedUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -138,9 +157,9 @@ export async function testWebhookPing(req, res, next) {
             'X-ResQ-Timestamp': signed.timestamp
           },
           body: signed.rawBody,
+          redirect: 'error',
           signal: controller.signal
         })
-        clearTimeout(timeout)
         statusCode = response.status
         if (!response.ok) {
           deliveryStatus = 'warning'
@@ -149,6 +168,8 @@ export async function testWebhookPing(req, res, next) {
         statusCode = 0
         deliveryStatus = 'failed'
         deliveryError = networkErr.message
+      } finally {
+        clearTimeout(timeout)
       }
     }
 
@@ -158,7 +179,7 @@ export async function testWebhookPing(req, res, next) {
       eventType: 'webhook.test_ping',
       status: deliveryStatus,
       referenceNo: 'QDDR-TEST-001',
-      summary: `Sent signed test webhook ping to ${target_url || 'Loopback Receiver'} — HTTP ${statusCode || 'ERR'} (Signature: ${signed.signature.slice(0, 22)}...)`,
+      summary: `Sent signed test webhook ping to ${resolvedUrl || 'Loopback Receiver'} — HTTP ${statusCode || 'ERR'} (Signature: ${signed.signature.slice(0, 22)}...)`,
       payload: testPayload
     })
 
