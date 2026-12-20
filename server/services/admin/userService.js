@@ -10,8 +10,9 @@ import { encryptValue, decryptValue, decryptFields, USER_ENCRYPTED_FIELDS } from
  * Fetches all users enriched with role, department, site, and team leader information.
  * @returns {Promise<{ data: object[]|null, error: string|null }>} A promise that resolves to an object containing either the enriched user data array or an error message.
  */
-export async function fetchAllUsers({ actorRoleName, actorSiteId } = {}) {
+export async function fetchAllUsers({ actorRoleName, actorSiteId, includePii = false } = {}) {
   const isActorAdmin = isAdminRole(actorRoleName)
+  const canSeePii = isActorAdmin || Boolean(includePii)
   let usersQuery = supabase
     .from('users')
     .select('id, first_name, last_name, user_name, email, contact_number, role_id, department_id, auth_id, created_at, status, site_id, position_id')
@@ -46,15 +47,21 @@ export async function fetchAllUsers({ actorRoleName, actorSiteId } = {}) {
 
   const allRows = usersResult.data || []
 
-  const data = allRows.map((user) => ({
-    ...decryptFields(user, USER_ENCRYPTED_FIELDS),
-    // SEC-15: Do not leak internal auth_id to non-administrators
-    auth_id: isActorAdmin ? user.auth_id : undefined,
-    role_name: roleMap.get(String(user.role_id)) || null,
-    department_name: departmentMap.get(String(user.department_id)) || null,
-    site_name: siteMap.get(String(user.site_id))?.site_name || null,
-    site_code: siteMap.get(String(user.site_id))?.site_code || null,
-  }))
+  const data = allRows.map((user) => {
+    const base = canSeePii
+      ? decryptFields(user, USER_ENCRYPTED_FIELDS)
+      : { ...user, email: undefined, contact_number: undefined }
+
+    return {
+      ...base,
+      // SEC-15: Do not leak internal auth_id to non-administrators
+      auth_id: isActorAdmin ? user.auth_id : undefined,
+      role_name: roleMap.get(String(user.role_id)) || null,
+      department_name: departmentMap.get(String(user.department_id)) || null,
+      site_name: siteMap.get(String(user.site_id))?.site_name || null,
+      site_code: siteMap.get(String(user.site_id))?.site_code || null,
+    }
+  })
 
   return { data, error: null }
 }

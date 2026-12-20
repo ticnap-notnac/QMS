@@ -14,6 +14,42 @@ import {
   auditRoleUpdate
 } from '../services/admin/roleService.js'
 
+// ─── Privilege Escalation Guard ──────────────────────────────────────────────
+
+const RESTRICTED_ADMIN_PAGES = new Set(['admin_panel'])
+const RESTRICTED_ADMIN_RIGHTS = new Set(['manage_users', 'manage_roles'])
+
+export function validateAssignablePermissions(permissions, actorRoleName, actorPermissions = null) {
+  if (!permissions || typeof permissions !== 'object') return null
+  if (isAdminOrSuperAdminRole(actorRoleName)) return null
+
+  const requestedPages = Array.isArray(permissions.pages) ? permissions.pages : []
+  const requestedRights = Array.isArray(permissions.rights) ? permissions.rights : []
+
+  const actorPages = new Set(Array.isArray(actorPermissions?.pages) ? actorPermissions.pages : [])
+  const actorRights = new Set(Array.isArray(actorPermissions?.rights) ? actorPermissions.rights : [])
+
+  for (const page of requestedPages) {
+    if (RESTRICTED_ADMIN_PAGES.has(page)) {
+      return `Only Administrators can grant "${page}" page access.`
+    }
+    if (!actorPages.has(page)) {
+      return `You cannot grant "${page}" page access that you do not hold.`
+    }
+  }
+
+  for (const right of requestedRights) {
+    if (RESTRICTED_ADMIN_RIGHTS.has(right)) {
+      return `Only Administrators can grant the "${right}" permission.`
+    }
+    if (!actorRights.has(right)) {
+      return `You cannot grant the "${right}" permission that you do not hold.`
+    }
+  }
+
+  return null
+}
+
 // ─── Handlers ─────────────────────────────────────────────────────────────────
 
 export async function getRoles(_req, res) {
@@ -34,9 +70,14 @@ export async function createRole(req, res) {
 
   const trimmedRoleName = String(roleName).trim()
 
-  // SEC-07: Non-admins cannot create Administrator roles
+  // SEC-07: Non-admins cannot create Administrator roles or grant privileged/unheld permissions
   if (isAdminOrSuperAdminRole(trimmedRoleName) && !isAdminOrSuperAdminRole(actorRoleName)) {
     return res.status(403).json({ error: 'Only Administrators can create Administrator roles.' })
+  }
+
+  const escalationError = validateAssignablePermissions(permissions, actorRoleName, req.dbUser?.permissions)
+  if (escalationError) {
+    return res.status(403).json({ error: escalationError })
   }
 
   const { data, error } = await insertRole(trimmedRoleName, permissions)
@@ -129,9 +170,14 @@ export async function putRolePermissions(req, res) {
   if (fetchError) return res.status(500).json({ error: fetchError.message })
   if (!existing) return res.status(404).json({ error: 'Role not found.' })
 
-  // SEC-07: Non-admins cannot modify Administrator role permissions
+  // SEC-07: Non-admins cannot modify Administrator role permissions or escalate privileges
   if (isAdminOrSuperAdminRole(existing.role_name) && !isAdminOrSuperAdminRole(actorRoleName)) {
     return res.status(403).json({ error: 'Only Administrators can modify Administrator role permissions.' })
+  }
+
+  const escalationError = validateAssignablePermissions(permissions, actorRoleName, req.dbUser?.permissions)
+  if (escalationError) {
+    return res.status(403).json({ error: escalationError })
   }
 
   const { data, error } = await updateRolePermissions(id, permissions)

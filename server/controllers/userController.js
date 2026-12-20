@@ -13,7 +13,7 @@ import {
 } from '../services/admin/userService.js'
 
 import { isAdminOrSuperAdminRole } from '../utils/roleUtils.js'
-import { fetchUserRoleAndPermissions } from '../middlewares/roleMiddleware.js'
+import { fetchUserRoleAndPermissions, resolveEffectivePermissions } from '../middlewares/roleMiddleware.js'
 import { supabase } from '../lib/supabase.js'
 
 /**
@@ -65,14 +65,19 @@ export async function updateOwnProfile(req, res) {
 export async function getUsers(req, res) {
   let actorRoleName = req.dbUser?.role_name || ''
   let actorSiteId = req.dbUser?.site_id ?? null
+  let actorPermissions = req.dbUser?.permissions || null
 
   if (!req.dbUser && req.user?.id) {
-    const { profile, roleName } = await fetchUserRoleAndPermissions(req.user.id)
+    const { profile, roleName, permissions } = await fetchUserRoleAndPermissions(req.user.id)
     actorRoleName = roleName || ''
     actorSiteId = profile?.site_id ?? null
+    actorPermissions = resolveEffectivePermissions(actorRoleName, permissions)
   }
 
-  const { data, error } = await fetchAllUsers({ actorRoleName, actorSiteId })
+  const rights = Array.isArray(actorPermissions?.rights) ? actorPermissions.rights : []
+  const includePii = isAdminOrSuperAdminRole(actorRoleName) || rights.includes('manage_users')
+
+  const { data, error } = await fetchAllUsers({ actorRoleName, actorSiteId, includePii })
   if (error) return res.status(500).json({ error })
   return res.json(data)
 }
@@ -100,13 +105,20 @@ export async function createUser(req, res) {
     return res.status(400).json({ error: 'Only Gmail addresses are allowed.' })
   }
 
-  // SEC-07: Role hierarchy check - non-admins cannot assign Admin roles or positions
+  // SEC-07: Role hierarchy & site isolation check for non-admins
   if (!isAdminOrSuperAdminRole(actorRoleName)) {
     const isNewRoleAdmin = await isTargetRoleAdmin(roleId, positionId)
     if (isNewRoleAdmin) {
       return res.status(403).json({ error: 'Only Administrators can assign Administrator roles or positions.' })
     }
+    if (req.dbUser?.site_id && siteId && String(siteId) !== String(req.dbUser.site_id)) {
+      return res.status(403).json({ error: 'You can only create users in your assigned site.' })
+    }
   }
+
+  const effectiveSiteId = !isAdminOrSuperAdminRole(actorRoleName) && req.dbUser?.site_id
+    ? Number(req.dbUser.site_id)
+    : (siteId ? Number(siteId) : null)
 
   const { authUser, profile, error, status } = await createUserWithAuth({
     firstName: String(firstName).trim(),
@@ -117,7 +129,7 @@ export async function createUser(req, res) {
     contactNumber: contactNumber ? String(contactNumber).trim() : null,
     roleId: roleId ? Number(roleId) : null,
     departmentId: departmentId ? Number(departmentId) : null,
-    siteId: siteId ? Number(siteId) : null,
+    siteId: effectiveSiteId,
     positionId: positionId ? Number(positionId) : null,
   })
 
@@ -172,19 +184,24 @@ export async function deleteUser(req, res) {
     return res.status(400).json({ error: 'You cannot delete your own account.' })
   }
 
-  // SEC-07: Role hierarchy - only Admins can delete Admin accounts
+  // SEC-07: Role hierarchy & site isolation - only Admins can delete Admin or cross-site accounts
   const { data: targetUser, error: targetError } = await supabase
     .from('users')
-    .select('id, role_id, position_id')
+    .select('id, role_id, position_id, site_id')
     .eq('id', id)
     .maybeSingle()
 
   if (targetError) return res.status(500).json({ error: targetError.message })
   if (!targetUser) return res.status(404).json({ error: 'User not found.' })
 
-  const isTargetAdmin = await isTargetRoleAdmin(targetUser.role_id, targetUser.position_id)
-  if (isTargetAdmin && !isAdminOrSuperAdminRole(actorRoleName)) {
-    return res.status(403).json({ error: 'Only Administrators can delete Administrator accounts.' })
+  if (!isAdminOrSuperAdminRole(actorRoleName)) {
+    if (req.dbUser?.site_id && targetUser.site_id && String(req.dbUser.site_id) !== String(targetUser.site_id)) {
+      return res.status(403).json({ error: 'You can only delete users belonging to your assigned site.' })
+    }
+    const isTargetAdmin = await isTargetRoleAdmin(targetUser.role_id, targetUser.position_id)
+    if (isTargetAdmin) {
+      return res.status(403).json({ error: 'Only Administrators can delete Administrator accounts.' })
+    }
   }
 
   const { success, error, status } = await deleteUserById(id, actorAuthId)
@@ -225,26 +242,33 @@ export async function updateUser(req, res) {
     return res.status(400).json({ error: 'You cannot deactivate or suspend your own account.' })
   }
 
-  // SEC-07: Role hierarchy - check target user's current role (including position_id fallback)
+  // SEC-07: Role hierarchy & site isolation - check target user's current role & site
   const { data: targetUser, error: targetError } = await supabase
     .from('users')
-    .select('id, role_id, position_id')
+    .select('id, role_id, position_id, site_id')
     .eq('id', id)
     .maybeSingle()
 
   if (targetError) return res.status(500).json({ error: targetError.message })
   if (!targetUser) return res.status(404).json({ error: 'User not found.' })
 
-  const isTargetAdmin = await isTargetRoleAdmin(targetUser.role_id, targetUser.position_id)
-  if (isTargetAdmin && !isAdminOrSuperAdminRole(actorRoleName)) {
-    return res.status(403).json({ error: 'Only Administrators can modify Administrator accounts.' })
-  }
-
-  // SEC-07: Role hierarchy - non-admins cannot assign Admin roles or positions
-  if ((roleId !== undefined || positionId !== undefined) && !isAdminOrSuperAdminRole(actorRoleName)) {
-    const isNewRoleAdmin = await isTargetRoleAdmin(roleId, positionId)
-    if (isNewRoleAdmin) {
-      return res.status(403).json({ error: 'Only Administrators can assign Administrator roles or positions.' })
+  if (!isAdminOrSuperAdminRole(actorRoleName)) {
+    if (req.dbUser?.site_id && targetUser.site_id && String(req.dbUser.site_id) !== String(targetUser.site_id)) {
+      return res.status(403).json({ error: 'You can only modify users belonging to your assigned site.' })
+    }
+    if (req.dbUser?.site_id && req.body.siteId !== undefined && req.body.siteId !== null && String(req.body.siteId) !== String(req.dbUser.site_id)) {
+      return res.status(403).json({ error: 'You cannot reassign users to another site.' })
+    }
+    const isTargetAdmin = await isTargetRoleAdmin(targetUser.role_id, targetUser.position_id)
+    if (isTargetAdmin) {
+      return res.status(403).json({ error: 'Only Administrators can modify Administrator accounts.' })
+    }
+    // SEC-07: Role hierarchy - non-admins cannot assign Admin roles or positions
+    if (roleId !== undefined || positionId !== undefined) {
+      const isNewRoleAdmin = await isTargetRoleAdmin(roleId, positionId)
+      if (isNewRoleAdmin) {
+        return res.status(403).json({ error: 'Only Administrators can assign Administrator roles or positions.' })
+      }
     }
   }
 
@@ -272,19 +296,24 @@ export async function updateUserStatus(req, res) {
     return res.status(400).json({ error: 'You cannot deactivate or suspend your own account.' })
   }
 
-  // SEC-07: Role hierarchy - only Admins can modify Admin account status
+  // SEC-07: Role hierarchy & site isolation - only Admins can modify Admin or cross-site account status
   const { data: targetUser, error: targetError } = await supabase
     .from('users')
-    .select('id, role_id, position_id')
+    .select('id, role_id, position_id, site_id')
     .eq('id', id)
     .maybeSingle()
 
   if (targetError) return res.status(500).json({ error: targetError.message })
   if (!targetUser) return res.status(404).json({ error: 'User not found.' })
 
-  const isTargetAdmin = await isTargetRoleAdmin(targetUser.role_id, targetUser.position_id)
-  if (isTargetAdmin && !isAdminOrSuperAdminRole(actorRoleName)) {
-    return res.status(403).json({ error: 'Only Administrators can modify Administrator account status.' })
+  if (!isAdminOrSuperAdminRole(actorRoleName)) {
+    if (req.dbUser?.site_id && targetUser.site_id && String(req.dbUser.site_id) !== String(targetUser.site_id)) {
+      return res.status(403).json({ error: 'You can only update status for users belonging to your assigned site.' })
+    }
+    const isTargetAdmin = await isTargetRoleAdmin(targetUser.role_id, targetUser.position_id)
+    if (isTargetAdmin) {
+      return res.status(403).json({ error: 'Only Administrators can modify Administrator account status.' })
+    }
   }
 
   const { success, error, status: httpStatus } = await updateUserStatusById(id, status, actorAuthId, req.dbUser)

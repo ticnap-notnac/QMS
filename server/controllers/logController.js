@@ -29,16 +29,30 @@ export async function getLogs(req, res, next) {
   }
 }
 
+const ALLOWED_LOG_LEVELS = new Set(['info', 'warn', 'error', 'audit'])
+
 export async function insertLog(req, res, next) {
   try {
-    const rawBody = { ...(req.body || {}) }
-    delete rawBody.id
-    delete rawBody.created_at
-    delete rawBody.userAuthId
-    rawBody.user_auth_id = req.user?.id || null
-    rawBody.ip = req.ip || null
+    const body = req.body || {}
+    const rawLevel = String(body.level || 'info').trim().toLowerCase()
+    const level = ALLOWED_LOG_LEVELS.has(rawLevel) ? rawLevel : 'info'
+    const action = sanitizeLogField(body.action, 120)
+    const source = sanitizeLogField(body.source, 80)
 
-    const data = await insertSystemLog(rawBody)
+    if (!action) {
+      return res.status(400).json({ error: 'Log action is required.' })
+    }
+
+    const sanitizedPayload = {
+      level,
+      source: source || 'client',
+      action,
+      details: body.details && typeof body.details === 'object' ? body.details : {},
+      user_auth_id: req.user?.id || null,
+      ip: req.ip || null,
+    }
+
+    const data = await insertSystemLog(sanitizedPayload)
     return res.json(data)
   } catch (err) {
     next(err)
@@ -47,13 +61,16 @@ export async function insertLog(req, res, next) {
 
 export async function recordLogRead(req, res, next) {
   try {
-    const rawBody = { ...(req.body || {}) }
-    delete rawBody.id
-    delete rawBody.created_at
-    delete rawBody.userAuthId
-    rawBody.user_auth_id = req.user?.id || null
+    const body = req.body || {}
+    const rawCount = body.result_count ?? body.count
+    const parsedCount = Number.isFinite(Number(rawCount)) ? Math.max(0, Math.trunc(Number(rawCount))) : null
+    const sanitizedPayload = {
+      query: body.query !== undefined && body.query !== null ? sanitizeLogField(body.query, 500) : null,
+      result_count: parsedCount,
+      user_auth_id: req.user?.id || null,
+    }
 
-    const data = await recordSystemLogRead(rawBody)
+    const data = await recordSystemLogRead(sanitizedPayload)
     return res.json(data)
   } catch (err) {
     next(err)
