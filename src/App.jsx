@@ -227,8 +227,12 @@ function AppInner() {
 
     checkUser()
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    // IMPORTANT: Keep onAuthStateChange synchronous (never await supabase.* inside it)
+    // to avoid the @supabase/supabase-js v2 auth-lock deadlock with getUser()/from().
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return
+      if (event === 'INITIAL_SESSION') return
+
       const newUser = session?.user || null
       const nextId = newUser?.id || null
 
@@ -237,20 +241,23 @@ function AppInner() {
 
       if (newUser) {
         setUser(newUser)
-        try {
-          const { data } = await supabase
-            .from('users')
-            .select(USER_PROFILE_SELECT)
-            .eq('auth_id', newUser.id)
-            .maybeSingle()
+        window.setTimeout(async () => {
+          if (!active) return
+          try {
+            const { data } = await supabase
+              .from('users')
+              .select(USER_PROFILE_SELECT)
+              .eq('auth_id', newUser.id)
+              .maybeSingle()
 
-          if (active && data) {
-            setCurrentUserId(data.id || null)
-            applyUserRoleData(data)
+            if (active && data) {
+              setCurrentUserId(data.id || null)
+              applyUserRoleData(data)
+            }
+          } catch (err) {
+            console.error('Error fetching user data on auth state change:', err)
           }
-        } catch (err) {
-          console.error('Error fetching user data on auth state change:', err)
-        }
+        }, 0)
       } else {
         resetAuthState()
       }
