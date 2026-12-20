@@ -595,7 +595,7 @@ export async function softDeleteQddrReport({ id, actorAuthId }) {
     throw err
   }
 
-  const { data, error } = await supabase
+  const { data: rawData, error } = await supabase
     .from('qddr_reports')
     .update({
       status: 'deleted',
@@ -606,6 +606,7 @@ export async function softDeleteQddrReport({ id, actorAuthId }) {
     .maybeSingle()
 
   if (error) throw error
+  const data = decryptFields(rawData, QDDR_ENCRYPTED_FIELDS)
 
   try {
     const { writeAudit } = await import('../../lib/audit.js')
@@ -651,7 +652,7 @@ export async function restoreQddrReport({ id, actorAuthId }) {
     throw err
   }
 
-  const { data, error } = await supabase
+  const { data: rawData, error } = await supabase
     .from('qddr_reports')
     .update({
       status: 'open',
@@ -662,6 +663,7 @@ export async function restoreQddrReport({ id, actorAuthId }) {
     .maybeSingle()
 
   if (error) throw error
+  const data = decryptFields(rawData, QDDR_ENCRYPTED_FIELDS)
 
   try {
     const { writeAudit } = await import('../../lib/audit.js')

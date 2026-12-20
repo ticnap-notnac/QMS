@@ -1,5 +1,6 @@
 import { getRequestActor } from '../lib/requestUtils.js'
 import { writeAudit } from '../lib/audit.js'
+import { QDDR_ENCRYPTED_FIELDS } from '../utils/crypto.js'
 import { fetchUserRoleAndPermissions } from '../middlewares/roleMiddleware.js'
 import { isAdminRole } from '../utils/roleUtils.js'
 import { createQddrReport, listQddrReports, updateQddrReport, rateQddrReport } from '../services/reports/qddrService.js'
@@ -49,12 +50,18 @@ export async function updateQddr(req, res, next) {
 
   try {
     const { data } = await updateQddrReport({ id, body: req.body, actorAuthId })
+    const sanitizedUpdates = Object.fromEntries(
+      Object.entries(req.body || {}).map(([key, value]) => [
+        key,
+        QDDR_ENCRYPTED_FIELDS.includes(key) ? '[REDACTED]' : value
+      ])
+    )
     await writeAudit({
       level: 'audit',
       source: 'qddr_reports',
       action: 'qddr_update',
       userAuthId: actorAuthId,
-      details: { id, updates: req.body }
+      details: { id, reference_no: data?.reference_no ?? null, updates: sanitizedUpdates }
     })
     return res.json(data)
   } catch (err) {

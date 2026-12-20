@@ -738,7 +738,7 @@ export async function softDeleteCarReport({ carId, actorAuthId }) {
 
   await assertSameSiteOrAdmin(actorAuthId, existing.site_id, 'delete CARs')
 
-  const { data, error } = await supabase
+  const { data: rawData, error } = await supabase
     .from('car_reports')
     .update({
       status: 'deleted',
@@ -749,6 +749,7 @@ export async function softDeleteCarReport({ carId, actorAuthId }) {
     .maybeSingle()
 
   if (error) throw error
+  const data = decryptFields(rawData, CAR_ENCRYPTED_FIELDS)
 
   try {
     await writeAudit({
@@ -796,7 +797,7 @@ export async function restoreCarReport({ carId, actorAuthId }) {
     restoredStatus = CAR_STATUS.UNDER_VERIFICATION
   }
 
-  const { data, error } = await supabase
+  const { data: rawData, error } = await supabase
     .from('car_reports')
     .update({
       status: restoredStatus,
@@ -807,6 +808,7 @@ export async function restoreCarReport({ carId, actorAuthId }) {
     .maybeSingle()
 
   if (error) throw error
+  const data = decryptFields(rawData, CAR_ENCRYPTED_FIELDS)
 
   try {
     await writeAudit({
@@ -849,7 +851,7 @@ export async function permanentDeleteCarReport({ carId, actorAuthId }) {
 
   await supabase.from('car_clause_links').delete().eq('car_report_id', carId)
 
-  const { data, error } = await supabase
+  const { data: rawData, error } = await supabase
     .from('car_reports')
     .delete()
     .eq('id', carId)
@@ -857,6 +859,7 @@ export async function permanentDeleteCarReport({ carId, actorAuthId }) {
     .maybeSingle()
 
   if (error) throw error
+  const data = decryptFields(rawData, CAR_ENCRYPTED_FIELDS)
 
   try {
     await writeAudit({
