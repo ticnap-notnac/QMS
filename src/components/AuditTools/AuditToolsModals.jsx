@@ -101,10 +101,10 @@ export function AuditChecklistSection({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
           <div>
             <h3 style={{ margin: '0 0 4px 0', fontSize: '18px', color: '#1A435A' }}>
-              Audit Checklist: {activeRun?.audit_schedules?.audit_checklist_templates?.title || 'Custom'}
+              Audit Checklist: {activeRun?.template_name || activeRun?.audit_schedules?.audit_checklist_templates?.title || activeRun?.title || 'Standard Checklist'}
             </h3>
             <span style={{ fontSize: '13px', color: '#64748b' }}>
-              Standard: {activeRun?.audit_schedules?.iso_standards?.name} ({activeRun?.audit_schedules?.iso_standards?.version})
+              Standard: {activeRun?.standard_name || (activeRun?.audit_schedules?.iso_standards ? `${activeRun.audit_schedules.iso_standards.name}${activeRun.audit_schedules.iso_standards.version ? ` (${activeRun.audit_schedules.iso_standards.version})` : ''}` : 'N/A')}
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -675,33 +675,41 @@ export function AuditRunDetailsModal({
             No evaluated clauses found.
           </div>
         ) : (
-          runClauses.map((clause, index) => {
-            const result = runResults.find(r => r.clause_id === clause.id) || {
-              status: 'na', evidence: '', notes: '', requirement: '', what_to_look_for: ''
-            }
+          runClauses.flatMap((clause, clauseIndex) => {
+            const matchingResults = runResults.filter(r => r.clause_id === clause.id)
+            const rowsToRender = matchingResults.length > 0
+              ? matchingResults
+              : [{ id: `empty-${clause.id}`, status: 'na', evidence: '', notes: '', requirement: '', what_to_look_for: '' }]
+
             const statusColors = {
               compliant: { bg: 'rgba(16, 185, 129, 0.1)', text: '#10b981', label: 'Compliant' },
+              ofi: { bg: 'rgba(37, 99, 235, 0.1)', text: '#2563eb', label: 'OFI' },
+              minor_nc: { bg: 'rgba(245, 158, 11, 0.1)', text: '#d97706', label: 'Minor NC' },
+              major_nc: { bg: 'rgba(239, 68, 68, 0.1)', text: '#ef4444', label: 'Major NC' },
               partial: { bg: 'rgba(245, 158, 11, 0.1)', text: '#f59e0b', label: 'Partial' },
               non_compliant: { bg: 'rgba(239, 68, 68, 0.1)', text: '#ef4444', label: 'Non-Compliant' },
               na: { bg: 'rgba(100, 116, 139, 0.1)', text: '#94a3b8', label: 'N/A' }
             }
-            const badge = statusColors[result.status] || statusColors.na
 
-            return (
-              <div
-                key={clause.id}
-                style={{
-                  padding: '14px',
-                  borderRadius: '8px',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  marginBottom: index === runClauses.length - 1 ? 0 : '12px'
-                }}
-              >
+            return rowsToRender.map((result, rowIdx) => {
+              const badge = statusColors[result.status] || statusColors.na
+              const isLastCard = clauseIndex === runClauses.length - 1 && rowIdx === rowsToRender.length - 1
+
+              return (
+                <div
+                  key={`${clause.id}-${result.id || rowIdx}`}
+                  style={{
+                    padding: '14px',
+                    borderRadius: '8px',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    marginBottom: isLastCard ? 0 : '12px'
+                  }}
+                >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
                     <div>
                       <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#0891b2', marginRight: '8px' }}>
-                        Clause {clause.clause_number}
+                        Clause {clause.clause_number}{rowsToRender.length > 1 ? ` (Item ${rowIdx + 1})` : ''}
                       </span>
                       <strong style={{ fontSize: '13.5px', color: '#1A435A' }}>
                         {clause.title}
@@ -713,13 +721,13 @@ export function AuditRunDetailsModal({
                   </div>
 
                   {result.requirement && (
-                    <div style={{ fontSize: '12.5px', color: '#334155', padding: '6px 10px', background: 'rgba(8, 145, 178, 0.05)', borderLeft: '2px solid #0891b2', borderRadius: '0 4px 4px 0' }}>
+                    <div style={{ fontSize: '12.5px', color: '#334155', padding: '6px 10px', background: 'rgba(8, 145, 178, 0.05)', borderLeft: '2px solid #0891b2', borderRadius: '0 4px 4px 0', marginTop: '8px' }}>
                       <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}><strong>Requirement:</strong> {result.requirement}</p>
                       {result.what_to_look_for && <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748b', whiteSpace: 'pre-wrap' }}><strong>What to look for:</strong> {result.what_to_look_for}</p>}
                     </div>
                   )}
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' }}>
                     {result.evidence && (
                       <p style={{ margin: 0, fontSize: '12.5px', color: '#334155', background: '#f1f5f9', padding: '6px 10px', borderRadius: '4px' }}>
                         <span style={{ color: '#475569', fontWeight: 'bold' }}>Evidence: </span>
@@ -732,7 +740,7 @@ export function AuditRunDetailsModal({
                         {result.notes}
                       </p>
                     )}
-                    {clause.linked_cars && clause.linked_cars.length > 0 && (
+                    {rowIdx === 0 && clause.linked_cars && clause.linked_cars.length > 0 && (
                       <div style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 'bold', textTransform: 'uppercase', flexShrink: 0 }}>Linked CARs:</span>
                         {clause.linked_cars.map(car => (
@@ -751,7 +759,7 @@ export function AuditRunDetailsModal({
                             }}
                           >
                             <BookOpen size={10} />
-                            {car.title} ({car.status})
+                            {car.reference_no || car.title || `CAR-${car.id}`} ({car.status})
                           </div>
                         ))}
                       </div>
@@ -760,6 +768,7 @@ export function AuditRunDetailsModal({
                 </div>
               )
             })
+          })
           )}
         </div>
 

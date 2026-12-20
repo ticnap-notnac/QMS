@@ -549,7 +549,7 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
       const upsertData = entriesToSave.map(([resultKey, val]) => {
         const payload = {
           run_id: currentRun.id,
-          clause_id: val.clause_id || resultKey,
+          clause_id: val.clause_id ?? null,
           status: val.status || 'na',
           evidence: val.evidence || null,
           notes: val.notes || null,
@@ -717,7 +717,7 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
         snapshotByKey[resultKey] = JSON.stringify(val)
         const payload = {
           run_id: runToSave.id,
-          clause_id: val.clause_id || resultKey,
+          clause_id: val.clause_id ?? null,
           status: val.status || 'na',
           evidence: val.evidence || null,
           notes: val.notes || null,
@@ -853,9 +853,11 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
   }, [activeRun?.id, autoSaveResultsQuietly])
 
   // Fetch initial schedules/auditors/standards data concurrently
-  const fetchData = async () => {
-    setLoading(true)
-    setTemplatesLoading(true)
+  const fetchData = async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true)
+      setTemplatesLoading(true)
+    }
     setError('')
     try {
       const [
@@ -1024,13 +1026,13 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
       .on('presence', { event: 'join' }, updatePresenceState)
       .on('presence', { event: 'leave' }, updatePresenceState)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_schedules' }, () => {
-        fetchData()
+        fetchData({ silent: true })
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_runs' }, () => {
-        fetchData()
+        fetchData({ silent: true })
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_results' }, () => {
-        fetchData()
+        fetchData({ silent: true })
       })
 
     globalHubChannelRef.current = hubChannel
@@ -1121,16 +1123,19 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
       })
       .on('broadcast', { event: 'clause_change' }, ({ payload }) => {
         if (!payload || payload.userId === authUserId) return
+        if (dirtyKeysRef.current.has(payload.resultKey)) return
 
         setResultsMap(prev => {
           const current = prev[payload.resultKey] || {}
-          return {
+          const next = {
             ...prev,
             [payload.resultKey]: {
               ...current,
               [payload.field]: payload.value
             }
           }
+          resultsMapRef.current = next
+          return next
         })
 
         setRemoteFlashMap(prev => ({
@@ -1238,7 +1243,8 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
   useEffect(() => {
     if (!activeRun || activeClauses.length === 0) return
 
-    const clauseIds = activeClauses.map(c => c.id)
+    const clauseIds = [...new Set(activeClauses.map(c => c.clause_id).filter(Boolean))]
+    if (clauseIds.length === 0) return
 
     const channel = supabase
       .channel('realtime-car-links')
@@ -1256,6 +1262,7 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
             for (const row of linkData || []) {
               if (!row.car_reports) continue
               const car = row.car_reports
+              if (String(car.status || '').toLowerCase() === 'closed') continue
               
               if (car.audit_schedule_id && car.audit_schedule_id !== activeRun.schedule_id) {
                 continue

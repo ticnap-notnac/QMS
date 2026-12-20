@@ -57,7 +57,7 @@ export function useAuditRunDetails() {
         if (clauseErr) throw clauseErr
 
         clausesList = (clausesData || []).sort((a, b) =>
-          a.clause_number.localeCompare(b.clause_number, undefined, { numeric: true })
+          String(a.clause_number || '').localeCompare(String(b.clause_number || ''), undefined, { numeric: true })
         )
 
         // Fetch linked CARs for these clauses to display in details
@@ -95,6 +95,10 @@ export function useAuditRunDetails() {
     const statusColor = run.statusText === 'Failed / Critical' ? '#ef4444' : '#10b981'
 
     const printWindow = window.open('', '_blank', 'width=800,height=600')
+    if (!printWindow) {
+      alert('Pop-up blocked. Please allow pop-ups for this site to print the audit report.')
+      return
+    }
     printWindow.document.write(`
       <html>
         <head>
@@ -132,99 +136,116 @@ export function useAuditRunDetails() {
     `)
     printWindow.document.close()
 
-    supabase
-      .from('audit_results')
-      .select('clause_id, status, evidence')
-      .eq('run_id', run.id)
-      .then(({ data: results }) => {
-        supabase
+    ;(async () => {
+      try {
+        const { data: results, error: resultsErr } = await supabase
+          .from('audit_results')
+          .select('clause_id, status, evidence, notes')
+          .eq('run_id', run.id)
+        if (resultsErr) throw resultsErr
+
+        const { data: sched, error: schedErr } = await supabase
           .from('audit_schedules')
           .select('standard_id')
           .eq('id', run.schedule_id)
-          .single()
-          .then(({ data: sched }) => {
-            supabase
-              .from('iso_clause_groups')
-              .select('id')
-              .eq('standard_id', sched.standard_id)
-              .then(({ data: groups }) => {
-                const groupIds = (groups || []).map(g => g.id)
-                supabase
-                  .from('iso_clauses')
-                  .select('id, clause_number, title')
-                  .in('group_id', groupIds)
-                  .eq('is_active', true)
-                  .then(({ data: clauses }) => {
-                    const sorted = (clauses || []).sort((a, b) =>
-                      a.clause_number.localeCompare(b.clause_number, undefined, { numeric: true })
-                    )
+          .maybeSingle()
+        if (schedErr || !sched?.standard_id) {
+          throw new Error('Could not resolve ISO standard for this audit schedule.')
+        }
 
-                    let tableRows = ''
-                    sorted.forEach(c => {
-                      const res = (results || []).find(r => r.clause_id === c.id)
-                      const status = res?.status || 'na'
-                      const safeEvidence = escapeHtml(res?.evidence || 'No notes added.')
-                      const safeClauseNumber = escapeHtml(c.clause_number)
-                      const safeClauseTitle = escapeHtml(c.title)
-                      const statusLabel = {
-                        compliant: 'Compliant',
-                        ofi: 'OFI',
-                        minor_nc: 'Minor NC',
-                        major_nc: 'Major NC',
-                        na: 'N/A'
-                      }[status] || 'Unknown'
-                      const safeStatusClass = escapeHtml(String(status).replace('_', '-'))
+        const { data: groups, error: groupErr } = await supabase
+          .from('iso_clause_groups')
+          .select('id')
+          .eq('standard_id', sched.standard_id)
+        if (groupErr) throw groupErr
 
-                      tableRows += `
-                        <tr>
-                          <td><strong>Clause ${safeClauseNumber}</strong></td>
-                          <td>${safeClauseTitle}</td>
-                          <td><span class="status status-${safeStatusClass}">${escapeHtml(statusLabel)}</span></td>
-                          <td>${safeEvidence}</td>
-                        </tr>
-                      `
-                    })
+        const groupIds = (groups || []).map(g => g.id)
+        let sorted = []
+        if (groupIds.length > 0) {
+          const { data: clauses, error: clauseErr } = await supabase
+            .from('iso_clauses')
+            .select('id, clause_number, title')
+            .in('group_id', groupIds)
+            .eq('is_active', true)
+          if (clauseErr) throw clauseErr
 
-                    printWindow.document.body.innerHTML = `
-                      <h1>AUDIT REPORT: ${safeTitleUpper}</h1>
-                      <div class="meta-section">
-                        <div class="meta-item"><strong>ISO Standard:</strong> ${safeStandardName}</div>
-                        <div class="meta-item"><strong>Lead Auditor:</strong> ${safeAuditorName}</div>
-                        <div class="meta-item"><strong>Completion Date:</strong> ${escapeHtml(new Date(run.completed_at).toLocaleString())}</div>
-                        <div class="meta-item"><strong>Status:</strong> <span class="score-badge" style="color: ${statusColor}">${safeStatusText}</span></div>
-                      </div>
-                      <h3>Audit Findings Breakdown</h3>
-                      <div class="meta-section" style="grid-template-columns: repeat(5, 1fr); text-align: center;">
-                        <div><strong>Compliant</strong><br/>${Number(run.compliantClauses) || 0}</div>
-                        <div><strong>OFI</strong><br/>${Number(run.ofiClauses) || 0}</div>
-                        <div><strong>Minor NC</strong><br/>${Number(run.minorNcClauses) || 0}</div>
-                        <div><strong>Major NC</strong><br/>${Number(run.majorNcClauses) || 0}</div>
-                        <div><strong>N/A</strong><br/>${Number(run.naClauses) || 0}</div>
-                      </div>
-                      <table>
-                        <thead>
-                          <tr>
-                            <th style="width: 15%;">Clause</th>
-                            <th style="width: 35%;">Title</th>
-                            <th style="width: 15%;">Evaluation</th>
-                            <th style="width: 35%;">Evidence / Notes</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          ${tableRows}
-                        </tbody>
-                      </table>
-                      <div style="margin-top: 40px; font-size: 12px; color: #94a3b8; text-align: center;">
-                        Report generated on ${escapeHtml(new Date().toLocaleString())} by ResQ System
-                      </div>
-                    `
-                    setTimeout(() => {
-                      printWindow.print()
-                    }, 500)
-                  })
-              })
+          sorted = (clauses || []).sort((a, b) =>
+            String(a.clause_number || '').localeCompare(String(b.clause_number || ''), undefined, { numeric: true })
+          )
+        }
+
+        let tableRows = ''
+        const statusLabels = {
+          compliant: 'Compliant',
+          ofi: 'OFI',
+          minor_nc: 'Minor NC',
+          major_nc: 'Major NC',
+          na: 'N/A'
+        }
+
+        sorted.forEach(c => {
+          const matched = (results || []).filter(r => r.clause_id === c.id)
+          const rows = matched.length > 0 ? matched : [{ status: 'na', evidence: '' }]
+          rows.forEach((res, idx) => {
+            const status = res?.status || 'na'
+            const safeEvidence = escapeHtml(res?.evidence || res?.notes || 'No notes added.')
+            const safeClauseNumber = escapeHtml(c.clause_number || '')
+            const safeClauseTitle = escapeHtml(c.title || '')
+            const statusLabel = statusLabels[status] || 'Unknown'
+            const safeStatusClass = escapeHtml(String(status).replace('_', '-'))
+
+            tableRows += `
+              <tr>
+                <td><strong>Clause ${safeClauseNumber}${rows.length > 1 ? ` (${idx + 1})` : ''}</strong></td>
+                <td>${safeClauseTitle}</td>
+                <td><span class="status status-${safeStatusClass}">${escapeHtml(statusLabel)}</span></td>
+                <td>${safeEvidence}</td>
+              </tr>
+            `
           })
-      })
+        })
+
+        printWindow.document.body.innerHTML = `
+          <h1>AUDIT REPORT: ${safeTitleUpper}</h1>
+          <div class="meta-section">
+            <div class="meta-item"><strong>ISO Standard:</strong> ${safeStandardName}</div>
+            <div class="meta-item"><strong>Lead Auditor:</strong> ${safeAuditorName}</div>
+            <div class="meta-item"><strong>Completion Date:</strong> ${escapeHtml(new Date(run.completed_at).toLocaleString())}</div>
+            <div class="meta-item"><strong>Status:</strong> <span class="score-badge" style="color: ${statusColor}">${safeStatusText}</span></div>
+          </div>
+          <h3>Audit Findings Breakdown</h3>
+          <div class="meta-section" style="grid-template-columns: repeat(5, 1fr); text-align: center;">
+            <div><strong>Compliant</strong><br/>${Number(run.compliantClauses) || 0}</div>
+            <div><strong>OFI</strong><br/>${Number(run.ofiClauses) || 0}</div>
+            <div><strong>Minor NC</strong><br/>${Number(run.minorNcClauses) || 0}</div>
+            <div><strong>Major NC</strong><br/>${Number(run.majorNcClauses) || 0}</div>
+            <div><strong>N/A</strong><br/>${Number(run.naClauses) || 0}</div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 15%;">Clause</th>
+                <th style="width: 35%;">Title</th>
+                <th style="width: 15%;">Evaluation</th>
+                <th style="width: 35%;">Evidence / Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRows || '<tr><td colspan="4" style="text-align:center;">No evaluated clauses found.</td></tr>'}
+            </tbody>
+          </table>
+          <div style="margin-top: 40px; font-size: 12px; color: #94a3b8; text-align: center;">
+            Report generated on ${escapeHtml(new Date().toLocaleString())} by ResQ System
+          </div>
+        `
+        setTimeout(() => {
+          printWindow.print()
+        }, 500)
+      } catch (printErr) {
+        console.error('Error generating audit print report:', printErr)
+        printWindow.document.body.innerHTML = `<p style="color:#ef4444;font-family:sans-serif;padding:20px;">Failed to load audit report details: ${escapeHtml(printErr?.message || 'Unknown error')}</p>`
+      }
+    })()
   }
 
   return {
