@@ -207,7 +207,11 @@ export async function deleteUser(req, res) {
   }
 
   const { success, error, status } = await deleteUserById(id, actorAuthId)
-  if (!success) return res.status(status).json({ error })
+  if (!success) {
+    logger.error('Delete user error', { error, status, userId: id })
+    return res.status(status).json({ error })
+  }
+  logger.info('User deleted', { userId: id })
   return res.json({ success })
 }
 

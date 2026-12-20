@@ -390,7 +390,7 @@ export default function useAddUserLogic({ currentUserRole } = {}) {
     isOpen: !!userToDelete,
     title: 'Delete User',
     message: userToDelete 
-      ? `This will delete ${`${userToDelete.first_name || ''} ${userToDelete.last_name || ''}`.trim() || userToDelete.user_name || userToDelete.email} from the users table.\n\nThis does not remove the Supabase auth account unless you also delete it from Auth separately. Continue?`
+      ? `This will permanently delete ${`${userToDelete.first_name || ''} ${userToDelete.last_name || ''}`.trim() || userToDelete.user_name || userToDelete.email} and their login account. Continue?`
       : '',
     confirmText: 'Delete',
     cancelText: 'Cancel',

@@ -286,6 +286,40 @@ export async function fetchUserById(id) {
 }
 
 /**
+ * Detaches nullable foreign-key references to a user before deletion so neither
+ * Supabase Auth deletion nor public.users deletion is blocked by NO ACTION FKs.
+ */
+async function detachUserReferences(userId, authId) {
+  const ops = [
+    supabase.from('car_reports').update({ prepared_by_audited_by: null }).eq('prepared_by_audited_by', userId),
+    supabase.from('car_reports').update({ acknowledged_by: null }).eq('acknowledged_by', userId),
+    supabase.from('qddr_reports').update({ reported_by: null }).eq('reported_by', userId),
+    supabase.from('qddr_reports').update({ approved_by: null }).eq('approved_by', userId),
+    supabase.from('qddr_reports').update({ noted_by: null }).eq('noted_by', userId),
+    supabase.from('qddr_reports').update({ leader: null }).eq('leader', userId),
+    supabase.from('audit_logs').update({ user_id: null }).eq('user_id', userId),
+    supabase.from('notifications').delete().eq('user_id', userId),
+  ]
+
+  if (authId) {
+    ops.push(
+      supabase.from('car_reports').update({ verified_by: null }).eq('verified_by', authId),
+      supabase.from('audit_checklist_templates').update({ created_by: null }).eq('created_by', authId),
+    )
+  }
+
+  const results = await Promise.allSettled(ops)
+  for (const res of results) {
+    if (res.status === 'fulfilled' && res.value?.error) {
+      const code = res.value.error.code
+      if (code !== '42P01' && code !== '42703') {
+        console.warn('detachUserReferences warning:', res.value.error.message)
+      }
+    }
+  }
+}
+
+/**
  * Deletes a user from both the public profile table and Supabase Auth, and records an audit log.
  */
 export async function deleteUserById(id, actorAuthId) {
@@ -293,19 +327,44 @@ export async function deleteUserById(id, actorAuthId) {
 
   if (fetchError) return { success: false, error: fetchError, status: 500 }
   if (!existing) return { success: false, error: 'User not found.', status: 404 }
-  if (!existing.auth_id) {
+
+  if (existing.auth_id && !hasServiceRole) {
     return {
       success: false,
-      error: 'This user is missing auth_id. Delete the auth account manually or repair the profile row linkage.',
-      status: 500,
+      error: 'Server is missing SUPABASE_SERVICE_ROLE_KEY. User deletion is disabled until that key is configured.',
+      status: 503,
     }
   }
 
-  // Delete Supabase Auth account first so a failed Auth deletion never leaves an orphaned Auth login
-  const { error: authError } = await supabase.auth.admin.deleteUser(existing.auth_id)
-  if (authError) return { success: false, error: authError.message, status: 500 }
+  // Clear nullable FK references in reports, templates, audit logs, and notifications
+  await detachUserReferences(id, existing.auth_id)
 
-  invalidateRbacCache(existing.auth_id)
+  if (existing.auth_id) {
+    // Temporarily unlink auth_id on public.users in case a live FK to auth.users(id) lacks ON DELETE CASCADE
+    const { error: unlinkErr } = await supabase
+      .from('users')
+      .update({ auth_id: null })
+      .eq('id', id)
+    const unlinkedAuthId = !unlinkErr
+
+    const { error: authError } = await supabase.auth.admin.deleteUser(existing.auth_id)
+    const isAlreadyGone = Boolean(
+      authError && (
+        authError.status === 404 ||
+        String(authError.code || '').toLowerCase() === 'user_not_found' ||
+        /user not found/i.test(String(authError.message || ''))
+      )
+    )
+
+    if (authError && !isAlreadyGone) {
+      if (unlinkedAuthId) {
+        await supabase.from('users').update({ auth_id: existing.auth_id }).eq('id', id)
+      }
+      return { success: false, error: authError.message, status: 500 }
+    }
+
+    invalidateRbacCache(existing.auth_id)
+  }
 
   const { error: dbError } = await supabase.from('users').delete().eq('id', id)
   if (dbError) return { success: false, error: dbError.message, status: 500 }
