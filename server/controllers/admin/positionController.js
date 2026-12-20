@@ -1,10 +1,10 @@
-import { createGetHandler, createPostHandler, createDeleteHandler, createPutHandler } from '../lib/crudController.js'
+import { createGetHandler, createPostHandler, createDeleteHandler, createPutHandler } from '../../lib/crudController.js'
 import {
   fetchAllPositions,
   createPosition as createPositionService,
   deletePosition as deletePositionService,
   updatePosition as updatePositionService
-} from '../services/admin/positionService.js'
+} from '../../services/admin/positionService.js'
 
 export const getPositions = createGetHandler(fetchAllPositions)
 

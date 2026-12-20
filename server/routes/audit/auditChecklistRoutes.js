@@ -4,7 +4,7 @@ import {
   addTemplate,
   editTemplate,
   removeTemplate,
-} from '../../controllers/auditChecklistController.js'
+} from '../../controllers/audit/auditChecklistController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 
 const router = Router()

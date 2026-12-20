@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { createRole, deleteRole, getRoles, putRole, putRolePermissions, putRolePositions } from '../../controllers/roleController.js'
+import { createRole, deleteRole, getRoles, putRole, putRolePermissions, putRolePositions } from '../../controllers/admin/roleController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 
 const router = Router()

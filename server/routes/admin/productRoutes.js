@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { createProduct, createProductsBulk, deleteProduct, getProducts, putProduct } from '../../controllers/productController.js'
+import { createProduct, createProductsBulk, deleteProduct, getProducts, putProduct } from '../../controllers/admin/productController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 
 const router = Router()

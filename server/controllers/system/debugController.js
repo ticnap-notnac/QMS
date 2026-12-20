@@ -25,7 +25,7 @@ export function getDebug(_req, res) {
   let routes
   try {
     const __dirname = path.dirname(fileURLToPath(import.meta.url))
-    const routesDir = path.join(__dirname, '../routes')
+    const routesDir = path.join(__dirname, '../../routes')
     routes = listRouteFilesRecursive(routesDir)
   } catch (err) {
     console.error('Error reading routes directory:', err)

@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
-import { generateSuggestionFromText, classifyTags, describeEvidence, scanLabel, getJobStatus } from '../../controllers/suggestionController.js'
+import { generateSuggestionFromText, classifyTags, describeEvidence, scanLabel, getJobStatus } from '../../controllers/ai/suggestionController.js'
 
 const router = Router()
 

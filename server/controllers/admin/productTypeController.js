@@ -1,12 +1,12 @@
-import { createGetHandler, createPostHandler, createDeleteHandler, createPutHandler } from '../lib/crudController.js'
-import { getRequestActor } from '../lib/requestUtils.js'
+import { createGetHandler, createPostHandler, createDeleteHandler, createPutHandler } from '../../lib/crudController.js'
+import { getRequestActor } from '../../lib/requestUtils.js'
 import {
   fetchAllProductTypes,
   createProductType as createProductTypeService,
   deleteProductType as deleteProductTypeService,
   updateProductType as updateProductTypeService
-} from '../services/admin/productTypeService.js'
-import { assignProductsToProductType } from '../services/admin/productService.js'
+} from '../../services/admin/productTypeService.js'
+import { assignProductsToProductType } from '../../services/admin/productService.js'
 
 export const getProductTypes = createGetHandler(fetchAllProductTypes)
 

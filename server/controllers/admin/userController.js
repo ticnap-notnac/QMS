@@ -1,6 +1,6 @@
-import { getRequestActor } from '../lib/requestUtils.js'
-import logger from '../utils/logger.js'
-import { sendNewUserCredentialsEmail, getPrimaryFrontendUrl } from '../services/system/emailService.js'
+import { getRequestActor } from '../../lib/requestUtils.js'
+import logger from '../../utils/logger.js'
+import { sendNewUserCredentialsEmail, getPrimaryFrontendUrl } from '../../services/system/emailService.js'
 import {
   fetchAllUsers,
   fetchMyProfile,
@@ -10,11 +10,11 @@ import {
   deleteUserById,
   updateUserById,
   updateUserStatusById,
-} from '../services/admin/userService.js'
+} from '../../services/admin/userService.js'
 
-import { isAdminOrSuperAdminRole } from '../utils/roleUtils.js'
-import { fetchUserRoleAndPermissions, resolveEffectivePermissions } from '../middlewares/roleMiddleware.js'
-import { supabase } from '../lib/supabase.js'
+import { isAdminOrSuperAdminRole } from '../../utils/roleUtils.js'
+import { fetchUserRoleAndPermissions, resolveEffectivePermissions } from '../../middlewares/roleMiddleware.js'
+import { supabase } from '../../lib/supabase.js'
 
 /**
  * Checks if a role or position corresponds to an Administrator or Super Administrator role.

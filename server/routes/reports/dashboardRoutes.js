@@ -3,7 +3,7 @@ import {
   getResolutionTrends,
   getPendingRatings,
   getDashboardAnalytics
-} from '../../controllers/dashboardController.js'
+} from '../../controllers/reports/dashboardController.js'
 
 const router = express.Router()
 

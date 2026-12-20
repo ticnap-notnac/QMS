@@ -38,8 +38,8 @@ import {
   rateCarReport
 } from '../services/reports/carService.js'
 import { rateQddrReport } from '../services/reports/qddrService.js'
-import { getCarRecurringTrends } from '../controllers/carController.js'
-import { getQddrRecurringTrends } from '../controllers/qddrController.js'
+import { getCarRecurringTrends } from '../controllers/reports/carController.js'
+import { getQddrRecurringTrends } from '../controllers/reports/qddrController.js'
 
 function mockSingleRowQuery(row) {
   const chain = {

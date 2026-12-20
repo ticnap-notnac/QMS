@@ -31,7 +31,7 @@ import { ensureIntegrationSchema } from './lib/ensureIntegrationSchema.js'
 import { authMiddleware } from './middlewares/authMiddleware.js'
 import { compressionMiddleware } from './middlewares/compressionMiddleware.js'
 import { errorHandler } from './middlewares/errorMiddleware.js'
-import { logClientError } from './controllers/logController.js'
+import { logClientError } from './controllers/system/logController.js'
 
 const app = express()
 

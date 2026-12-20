@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { createUser, createUsersBulk, deleteUser, getMyProfile, getUsers, updateOwnProfile, updateUser, updateUserStatus } from '../../controllers/userController.js'
+import { createUser, createUsersBulk, deleteUser, getMyProfile, getUsers, updateOwnProfile, updateUser, updateUserStatus } from '../../controllers/admin/userController.js'
 import { requirePermission, requireRoles } from '../../middlewares/roleMiddleware.js'
 import { validateRequest } from '../../middlewares/validateRequest.js'
 import { createUserSchema, createUsersBulkSchema, updateUserSchema, updateUserStatusSchema } from '../../validations/userValidation.js'

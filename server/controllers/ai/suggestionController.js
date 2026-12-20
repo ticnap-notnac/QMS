@@ -1,7 +1,7 @@
-import { autoClassifyTags, generateEvidenceDescription, scanPalletLabel } from '../services/ai/suggestionService.js'
-import { fetchUserRoleAndPermissions } from '../middlewares/roleMiddleware.js'
-import { isAdminRole } from '../utils/roleUtils.js'
-import boss from '../utils/queue.js'
+import { autoClassifyTags, generateEvidenceDescription, scanPalletLabel } from '../../services/ai/suggestionService.js'
+import { fetchUserRoleAndPermissions } from '../../middlewares/roleMiddleware.js'
+import { isAdminRole } from '../../utils/roleUtils.js'
+import boss from '../../utils/queue.js'
 
 const KNOWN_AI_QUEUES = ['cbr-suggestion-text']
 
@@ -138,7 +138,7 @@ export async function getJobStatus(req, res, next) {
     }
 
     if (job.state === 'failed') {
-      const logger = (await import('../utils/logger.js')).default
+      const logger = (await import('../../utils/logger.js')).default
       logger.error(`Job ${jobId} failed. Output: ${JSON.stringify(job.output)}`)
     }
 

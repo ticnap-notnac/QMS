@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { createPosition, deletePosition, getPositions, putPosition } from '../../controllers/positionController.js'
+import { createPosition, deletePosition, getPositions, putPosition } from '../../controllers/admin/positionController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 
 const router = Router()

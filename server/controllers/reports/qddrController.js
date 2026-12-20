@@ -1,10 +1,10 @@
-import { getRequestActor } from '../lib/requestUtils.js'
-import { writeAudit } from '../lib/audit.js'
-import { QDDR_ENCRYPTED_FIELDS } from '../utils/crypto.js'
-import { fetchUserRoleAndPermissions } from '../middlewares/roleMiddleware.js'
-import { isAdminRole } from '../utils/roleUtils.js'
-import { createQddrReport, listQddrReports, updateQddrReport, rateQddrReport } from '../services/reports/qddrService.js'
-import { safeCreateNotificationsForRoles } from '../lib/notificationHelper.js'
+import { getRequestActor } from '../../lib/requestUtils.js'
+import { writeAudit } from '../../lib/audit.js'
+import { QDDR_ENCRYPTED_FIELDS } from '../../utils/crypto.js'
+import { fetchUserRoleAndPermissions } from '../../middlewares/roleMiddleware.js'
+import { isAdminRole } from '../../utils/roleUtils.js'
+import { createQddrReport, listQddrReports, updateQddrReport, rateQddrReport } from '../../services/reports/qddrService.js'
+import { safeCreateNotificationsForRoles } from '../../lib/notificationHelper.js'
 
 export async function listQddrs(req, res, next) {
   const actorAuthId = getRequestActor(req)
@@ -76,7 +76,7 @@ export async function deleteQddr(req, res, next) {
   const { id } = req.params
 
   try {
-    const { softDeleteQddrReport } = await import('../services/reports/qddrService.js')
+    const { softDeleteQddrReport } = await import('../../services/reports/qddrService.js')
     const { data } = await softDeleteQddrReport({
       id: parseInt(id, 10),
       actorAuthId
@@ -93,7 +93,7 @@ export async function editQddr(req, res, next) {
   const { id } = req.params
 
   try {
-    const { editQddrReport } = await import('../services/reports/qddrService.js')
+    const { editQddrReport } = await import('../../services/reports/qddrService.js')
     const { data } = await editQddrReport({
       id: parseInt(id, 10),
       body: req.body,
@@ -116,7 +116,7 @@ export async function getQddrRecurringTrends(req, res, next) {
         siteId = profile.site_id
       }
     }
-    const { fetchRecurringTrends } = await import('../services/ai/trendClusteringService.js')
+    const { fetchRecurringTrends } = await import('../../services/ai/trendClusteringService.js')
     const clusters = await fetchRecurringTrends({ type: 'QDDR', days: Number(days), siteId })
     return res.json(clusters.map(c => c.reports))
   } catch (err) {
@@ -148,7 +148,7 @@ export async function restoreQddr(req, res, next) {
   const { id } = req.params
 
   try {
-    const { restoreQddrReport } = await import('../services/reports/qddrService.js')
+    const { restoreQddrReport } = await import('../../services/reports/qddrService.js')
     const { data } = await restoreQddrReport({
       id: parseInt(id, 10),
       actorAuthId
@@ -165,7 +165,7 @@ export async function permanentDeleteQddr(req, res, next) {
   const { id } = req.params
 
   try {
-    const { permanentDeleteQddrReport } = await import('../services/reports/qddrService.js')
+    const { permanentDeleteQddrReport } = await import('../../services/reports/qddrService.js')
     const { data } = await permanentDeleteQddrReport({
       id: parseInt(id, 10),
       actorAuthId

@@ -2,8 +2,8 @@ import {
   getSystemLogs,
   insertSystemLog,
   recordSystemLogRead,
-} from '../services/system/logService.js'
-import logger from '../utils/logger.js'
+} from '../../services/system/logService.js'
+import logger from '../../utils/logger.js'
 
 function sanitizeLogField(value, maxLen = 500) {
   if (value === null || value === undefined) return ''

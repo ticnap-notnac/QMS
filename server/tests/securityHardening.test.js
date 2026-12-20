@@ -11,7 +11,7 @@ vi.mock('../lib/supabase.js', () => ({
   },
 }))
 
-vi.mock('../controllers/logController.js', async (importOriginal) => {
+vi.mock('../controllers/system/logController.js', async (importOriginal) => {
   const actual = await importOriginal()
   return {
     ...actual,

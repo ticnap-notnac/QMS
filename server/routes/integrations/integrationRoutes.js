@@ -22,7 +22,7 @@ import {
   externalGetClosedQddrs,
   externalAcknowledgeQddr,
   externalSimulatorWebhookReceiver
-} from '../../controllers/integrationController.js'
+} from '../../controllers/integrations/integrationController.js'
 
 // ─── 1. Internal / Admin Integration Router (/api/integrations) ──────────────
 export const internalIntegrationRouter = Router()

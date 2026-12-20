@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { getLogs, insertLog, recordLogRead } from '../../controllers/logController.js'
+import { getLogs, insertLog, recordLogRead } from '../../controllers/system/logController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 
 const router = Router()

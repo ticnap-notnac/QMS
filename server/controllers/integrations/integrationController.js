@@ -17,7 +17,7 @@ import {
   signWebhookPayload,
   assertSafeWebhookUrl,
   isLoopbackSimulatorUrl
-} from '../services/integrations/integrationService.js'
+} from '../../services/integrations/integrationService.js'
 
 // ─── Admin & Internal Handlers (JWT Auth) ────────────────────────────────────
 

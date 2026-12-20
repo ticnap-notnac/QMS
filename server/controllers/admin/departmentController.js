@@ -1,10 +1,10 @@
-import { createGetHandler, createPostHandler, createDeleteHandler, createPutHandler } from '../lib/crudController.js'
+import { createGetHandler, createPostHandler, createDeleteHandler, createPutHandler } from '../../lib/crudController.js'
 import {
   fetchAllDepartments,
   createDepartment,
   updateDepartment,
   deleteDepartment
-} from '../services/admin/departmentService.js'
+} from '../../services/admin/departmentService.js'
 
 export const getDepartments = createGetHandler(fetchAllDepartments)
 

@@ -1,6 +1,6 @@
 // server/routes/siteRoutes.js
 import { Router } from 'express'
-import { getSites } from '../../controllers/siteController.js'
+import { getSites } from '../../controllers/admin/siteController.js'
 
 const router = Router()
 

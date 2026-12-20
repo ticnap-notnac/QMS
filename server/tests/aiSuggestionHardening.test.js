@@ -36,7 +36,7 @@ import {
   resolveIsQddrRequest,
   normalizeCarCategory
 } from '../services/ai/suggestionService.js'
-import { getJobStatus } from '../controllers/suggestionController.js'
+import { getJobStatus } from '../controllers/ai/suggestionController.js'
 
 function mockRes() {
   return {

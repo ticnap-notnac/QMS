@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { postDepartment, removeDepartment, getDepartments, putDepartment } from '../../controllers/departmentController.js'
+import { postDepartment, removeDepartment, getDepartments, putDepartment } from '../../controllers/admin/departmentController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 
 const router = Router()

@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { createQddr, listQddrs, updateQddr, editQddr, deleteQddr, restoreQddr, permanentDeleteQddr, getQddrRecurringTrends, rateQddr } from '../../controllers/qddrController.js'
+import { createQddr, listQddrs, updateQddr, editQddr, deleteQddr, restoreQddr, permanentDeleteQddr, getQddrRecurringTrends, rateQddr } from '../../controllers/reports/qddrController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 import { validateRequest } from '../../middlewares/validateRequest.js'
 import { createQddrSchema, updateQddrSchema } from '../../validations/qddrValidation.js'

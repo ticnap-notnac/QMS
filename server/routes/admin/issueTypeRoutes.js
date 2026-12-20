@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { createIssueType, deleteIssueType, getIssueTypes, putIssueType } from '../../controllers/issueTypeController.js'
+import { createIssueType, deleteIssueType, getIssueTypes, putIssueType } from '../../controllers/admin/issueTypeController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 
 const router = Router()

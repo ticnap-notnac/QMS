@@ -40,7 +40,7 @@ import {
   softDeleteQddrReport,
   restoreQddrReport
 } from '../services/reports/qddrService.js'
-import { updateQddr } from '../controllers/qddrController.js'
+import { updateQddr } from '../controllers/reports/qddrController.js'
 
 describe('Step 2.1 — Decryption on Delete/Restore & QDDR Audit Log Redaction', () => {
   beforeEach(() => {

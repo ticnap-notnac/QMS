@@ -18,11 +18,11 @@ vi.mock('../services/system/logService.js', () => ({
   recordSystemLogRead: vi.fn()
 }))
 
-import { validateAssignablePermissions } from '../controllers/roleController.js'
-import { deleteUser, updateUser, updateUserStatus } from '../controllers/userController.js'
+import { validateAssignablePermissions } from '../controllers/admin/roleController.js'
+import { deleteUser, updateUser, updateUserStatus } from '../controllers/admin/userController.js'
 import { fetchAllUsers } from '../services/admin/userService.js'
 import { getOrFetchAuthUser, invalidateRbacCache, clearAllAuthCaches } from '../lib/authCache.js'
-import { insertLog } from '../controllers/logController.js'
+import { insertLog } from '../controllers/system/logController.js'
 
 function mockRes() {
   const res = {

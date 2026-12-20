@@ -1,6 +1,6 @@
 import { Router } from 'express'
-import { createCar, listCars, submitCapa, verifyCar, getCarsForClause, getCarById, editCar, deleteCar, restoreCar, permanentDeleteCar, getCarRecurringTrends, rateCar } from '../../controllers/carController.js'
-import { suggestClauses } from '../../controllers/clauseMatchController.js'
+import { createCar, listCars, submitCapa, verifyCar, getCarsForClause, getCarById, editCar, deleteCar, restoreCar, permanentDeleteCar, getCarRecurringTrends, rateCar } from '../../controllers/reports/carController.js'
+import { suggestClauses } from '../../controllers/ai/clauseMatchController.js'
 import { requirePermission } from '../../middlewares/roleMiddleware.js'
 import { validateRequest } from '../../middlewares/validateRequest.js'
 import { createCarSchema, submitCapaSchema, verifyCarSchema } from '../../validations/carValidation.js'
