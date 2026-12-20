@@ -1117,7 +1117,8 @@ export async function autoPromoteCarToCaseRepository(car) {
       embedding = await generateEmbedding(compositeCaseText, apiKey)
     }
 
-    const issueCategory = normalizeText(car.type_of_nonconformance) || 'general'
+    const { normalizeCarCategory } = await import('../ai/suggestionService.js')
+    const issueCategory = normalizeCarCategory(car.type_of_nonconformance) || normalizeText(car.type_of_nonconformance) || 'general'
     const mappedVoeRating = parseStarRatingValue(car.verification_rating)
 
     const { data: ratingRows } = await supabase

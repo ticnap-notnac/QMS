@@ -80,18 +80,28 @@ async function extractQddrDefectCategorySet(explicitCategories, text = '') {
  * @param {string} val
  * @returns {string}
  */
-function normalizeCarCategory(val) {
+export function normalizeCarCategory(val) {
   const s = String(val || '').trim().toLowerCase()
   if (!s || s === 'general') return ''
   if (s.includes('food') || s.includes('quality')) return 'quality_food_safety'
   if (s.includes('environment') || s.includes('health') || s.includes('safety')) return 'environment_health_safety'
   if (s.includes('security')) return 'security_issue'
   if (s.includes('internal') && s.includes('audit')) return 'internal_audit'
-  if (s.includes('customer') && s.includes('audit')) return 'customer_audit_nonconformance'
+  if (s.includes('customer') && s.includes('audit')) return 'customer_audit'
   if (s.includes('customer') || s.includes('complaint')) return 'customer_complaint'
   if (s.includes('government') || s.includes('agency') || s.includes('regulatory')) return 'government_agency_audit'
   if (s.includes('vendor') || s.includes('supplier')) return 'vendor_nonconformance'
   return s.replace(/[^a-z0-9]+/g, '_')
+}
+
+export function resolveIsQddrRequest({ reportType, issueType, description } = {}) {
+  const explicitType = String(reportType || '').trim().toUpperCase()
+  if (explicitType === 'QDDR') return true
+  if (explicitType === 'CAR') return false
+  if (String(issueType || '').trim().toUpperCase() === 'QDDR') return true
+  return ['holes_punctures', 'crushed_dented', 'disposal', 'warehouse'].some((k) =>
+    String(description || '').toLowerCase().includes(k)
+  )
 }
 
 // ─── Data Fetchers for the Dedicated Repositories ────────────────────────────
@@ -124,23 +134,24 @@ export async function fetchCarCaseCandidates(embedding = null, issueCategory = n
     }
   }
 
-  let query = supabase
+  const { data, error } = await supabase
     .from('car_case_repository')
     .select('id, reference_no, details_of_nonconformance, root_cause_analysis, corrective_action, preventive_action, issue_category, requesting_department, responsible_department, product_material_name, effectiveness_score')
     .not('corrective_action', 'is', null)
     .order('effectiveness_score', { ascending: false })
-    .limit(30)
+    .limit(50)
 
-  if (issueCategory) {
-    query = query.eq('issue_category', issueCategory)
-  }
-
-  const { data, error } = await query
   if (error) {
     console.warn('[suggestionService] Error querying car_case_repository:', error.message)
     return []
   }
-  return (data || []).map(d => ({ ...d, source: 'car_case_repository' }))
+  const rows = (data || []).map(d => ({ ...d, source: 'car_case_repository' }))
+  const targetNorm = normalizeCarCategory(issueCategory)
+  if (targetNorm) {
+    const matched = rows.filter(d => normalizeCarCategory(d.issue_category) === targetNorm)
+    if (matched.length > 0) return matched.slice(0, 30)
+  }
+  return rows.slice(0, 30)
 }
 
 /**
@@ -505,9 +516,7 @@ export async function generateAiSuggestionFromText({
   previousSuggestions = []
 }) {
   const prevList = normalizePreviousSuggestions(previousSuggestions)
-  const isQddr = String(reportType || '').trim().toUpperCase() === 'QDDR' ||
-    String(issueType || '').trim().toUpperCase() === 'QDDR' ||
-    ['holes_punctures', 'crushed_dented', 'disposal', 'warehouse'].some(k => String(description || '').toLowerCase().includes(k))
+  const isQddr = resolveIsQddrRequest({ reportType, issueType, description })
 
   const cleanRca = String(rootCause || '').trim()
   const combinedQueryText = [
@@ -621,6 +630,7 @@ Respond ONLY in this JSON format with no markdown:
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(25000),
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
@@ -774,6 +784,7 @@ Respond ONLY in this JSON format with no markdown:
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
@@ -971,6 +982,7 @@ Return ONLY valid JSON in this exact format:
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(25000),
           body: JSON.stringify({
             contents: [
               {
@@ -1092,6 +1104,7 @@ Return ONLY valid JSON in this exact format:
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(25000),
           body: JSON.stringify({
             contents: [
               {

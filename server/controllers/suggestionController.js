@@ -1,5 +1,9 @@
-import { generateAiSuggestionFromText, autoClassifyTags, generateEvidenceDescription, scanPalletLabel } from '../services/ai/suggestionService.js'
+import { autoClassifyTags, generateEvidenceDescription, scanPalletLabel } from '../services/ai/suggestionService.js'
+import { fetchUserRoleAndPermissions } from '../middlewares/roleMiddleware.js'
+import { isAdminRole } from '../utils/roleUtils.js'
 import boss from '../utils/queue.js'
+
+const KNOWN_AI_QUEUES = ['cbr-suggestion-text']
 
 export async function generateSuggestionFromText(req, res, next) {
   try {
@@ -21,7 +25,8 @@ export async function generateSuggestionFromText(req, res, next) {
       issueType,
       deptName,
       reportType,
-      previousSuggestions: Array.isArray(previousSuggestions) ? previousSuggestions : []
+      previousSuggestions: Array.isArray(previousSuggestions) ? previousSuggestions : [],
+      requesterId: req.user?.id || null
     })
 
     return res.status(202).json({ success: true, message: 'Text suggestion generation started in the background', jobId, queue: 'cbr-suggestion-text' })
@@ -102,9 +107,13 @@ export async function scanLabel(req, res, next) {
 export async function getJobStatus(req, res, next) {
   try {
     const { jobId } = req.params
-    const queueName = req.query.queue
-    const knownQueues = ['cbr-suggestion-text']
-    const queuesToTry = queueName ? [queueName] : knownQueues
+    const queueName = req.query?.queue ? String(req.query.queue).trim() : ''
+
+    if (queueName && !KNOWN_AI_QUEUES.includes(queueName)) {
+      return res.status(400).json({ error: 'Invalid queue name.' })
+    }
+
+    const queuesToTry = queueName ? [queueName] : KNOWN_AI_QUEUES
 
     let job = null
     for (const q of queuesToTry) {
@@ -118,6 +127,14 @@ export async function getJobStatus(req, res, next) {
 
     if (!job) {
       return res.status(404).json({ error: 'Job not found' })
+    }
+
+    const jobOwner = job.data?.requesterId
+    if (jobOwner && req.user?.id && String(jobOwner) !== String(req.user.id)) {
+      const { roleName } = await fetchUserRoleAndPermissions(req.user.id)
+      if (!isAdminRole(roleName)) {
+        return res.status(403).json({ error: 'You do not have permission to view this job.' })
+      }
     }
 
     if (job.state === 'failed') {
