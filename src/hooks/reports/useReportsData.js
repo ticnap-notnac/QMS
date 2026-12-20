@@ -20,6 +20,7 @@ const DEFAULT_NON_CONFORMANCE_TYPES = [
 
 // Short-lived in-memory cache so switching tabs back to /reports doesn't block on 6 API requests
 const lookupMemoryCache = {
+  authId: null,
   departments: null,
   locations: null,
   users: null,
@@ -30,6 +31,17 @@ const lookupMemoryCache = {
 }
 const LOOKUP_CACHE_TTL_MS = 60000
 
+export function clearReportsLookupCache() {
+  lookupMemoryCache.authId = null
+  lookupMemoryCache.departments = null
+  lookupMemoryCache.locations = null
+  lookupMemoryCache.users = null
+  lookupMemoryCache.issueTypes = null
+  lookupMemoryCache.products = null
+  lookupMemoryCache.productTypes = null
+  lookupMemoryCache.timestamp = 0
+}
+
 export function toOptionList(items, labelKey) {
   return (items || []).map((item) => ({ id: item.id, label: item[labelKey] || '' }))
 }
@@ -37,16 +49,17 @@ export function toOptionList(items, labelKey) {
 export function useReportsData({ currentAuthId, setError }) {
   const { departments: ctxDepartments, products: ctxProducts } = useLookup()
 
+  const isSameUserCache = Boolean(currentAuthId) && lookupMemoryCache.authId === currentAuthId
   const [departments, setDepartments] = useState(
-    () => lookupMemoryCache.departments || (Array.isArray(ctxDepartments) && ctxDepartments.length > 0 ? ctxDepartments : [])
+    () => (isSameUserCache && lookupMemoryCache.departments) || (Array.isArray(ctxDepartments) && ctxDepartments.length > 0 ? ctxDepartments : [])
   )
-  const [locations, setLocations] = useState(() => lookupMemoryCache.locations || [])
-  const [users, setUsers] = useState(() => lookupMemoryCache.users || [])
-  const [issueTypes, setIssueTypes] = useState(() => lookupMemoryCache.issueTypes || [])
+  const [locations, setLocations] = useState(() => (isSameUserCache && lookupMemoryCache.locations) || [])
+  const [users, setUsers] = useState(() => (isSameUserCache && lookupMemoryCache.users) || [])
+  const [issueTypes, setIssueTypes] = useState(() => (isSameUserCache && lookupMemoryCache.issueTypes) || [])
   const [products, setProducts] = useState(
-    () => lookupMemoryCache.products || (Array.isArray(ctxProducts) && ctxProducts.length > 0 ? ctxProducts : [])
+    () => (isSameUserCache && lookupMemoryCache.products) || (Array.isArray(ctxProducts) && ctxProducts.length > 0 ? ctxProducts : [])
   )
-  const [productTypes, setProductTypes] = useState(() => lookupMemoryCache.productTypes || [])
+  const [productTypes, setProductTypes] = useState(() => (isSameUserCache && lookupMemoryCache.productTypes) || [])
 
   const [departmentsLoading, setDepartmentsLoading] = useState(false)
   const [locationsLoading, setLocationsLoading] = useState(false)
@@ -73,6 +86,8 @@ export function useReportsData({ currentAuthId, setError }) {
     const now = Date.now()
     const isCacheFresh =
       !force &&
+      Boolean(currentAuthId) &&
+      lookupMemoryCache.authId === currentAuthId &&
       lookupMemoryCache.timestamp > 0 &&
       now - lookupMemoryCache.timestamp < LOOKUP_CACHE_TTL_MS &&
       Array.isArray(lookupMemoryCache.users) &&
@@ -108,6 +123,7 @@ export function useReportsData({ currentAuthId, setError }) {
       const nextProds = Array.isArray(prodData) ? prodData : []
       const nextProdTypes = Array.isArray(prodTypeData) ? prodTypeData : []
 
+      lookupMemoryCache.authId = currentAuthId || null
       lookupMemoryCache.departments = nextDepts
       lookupMemoryCache.locations = nextLocs
       lookupMemoryCache.users = nextUsers
@@ -131,7 +147,7 @@ export function useReportsData({ currentAuthId, setError }) {
       setIssueTypesLoading(false)
       setProductsLoading(false)
     }
-  }, [ctxDepartments, ctxProducts, setError])
+  }, [currentAuthId, ctxDepartments, ctxProducts, setError])
 
   useEffect(() => {
     if (currentAuthId) {

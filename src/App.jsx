@@ -9,9 +9,20 @@ import MainLayout from './components/Layout/MainLayout.jsx'
 import { logAction } from '@/services/logService'
 import { useIdleTimeout } from './hooks/common/useIdleTimeout'
 import Toast from './components/UI/Toast.jsx'
+import IntroModal from './components/Modals/IntroModal.jsx'
 import { friendlyError } from './utils/friendlyError.js'
 import { clearCachedAuthId } from './services/authService.js'
+import { clearReportsLookupCache } from './hooks/reports/useReportsData.js'
+import { clearReportsMemoryCache } from './hooks/reports/useReportsLogic.js'
 import { isAdminRole } from './utils/roleUtils.js'
+
+const USER_PROFILE_SELECT =
+  'id, first_name, last_name, user_name, role_id, department_id, position_id, status, roles(role_name, permissions), positions(position_name), departments(department_name)'
+
+const DEFAULT_USER_PERMISSIONS = {
+  pages: ['dashboard', 'reports', 'dcc', 'settings'],
+  rights: ['view_car_reports', 'view_qddr_reports']
+}
 
 function normalizeRoleValue(value) {
   return String(value || '').trim().toLowerCase()
@@ -26,18 +37,20 @@ function AppInner() {
   const [toast, setToast] = useState(null)
 
   const [userRole, setUserRole] = useState('user')
-  const [userPermissions, setUserPermissions] = useState({ pages: ['dashboard', 'reports', 'dcc', 'settings'], rights: ['view_car_reports', 'view_qddr_reports'] })
+  const [userPermissions, setUserPermissions] = useState(DEFAULT_USER_PERMISSIONS)
   const [currentUserId, setCurrentUserId] = useState(null)
   const [userDepartmentId, setUserDepartmentId] = useState(null)
   const [userName, setUserName] = useState('Name of the User')
   const [userPosition, setUserPosition] = useState('Position')
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
+  const [isLearnMoreOpen, setIsLearnMoreOpen] = useState(false)
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0)
   const [profileTargetTab, setProfileTargetTab] = useState('User Information')
   const canViewNotifications = Boolean(user)
   const navigate = useNavigate()
   const isLoggingOutRef = useRef(false)
+  const lastAuthUserIdRef = useRef(null)
 
   // Pull site context from LookupContext (loaded on auth state change)
   const { userSiteId, userSiteName } = useLookup()
@@ -73,15 +86,28 @@ function AppInner() {
     }
   }, [currentUserId, user])
 
-  const applyUserRoleData = (profile) => {
+  const resetAuthState = useCallback(() => {
+    lastAuthUserIdRef.current = null
+    setUser(null)
+    setCurrentUserId(null)
+    setUserDepartmentId(null)
+    setUserName('Name of the User')
+    setUserPosition('Position')
+    setUserRole('user')
+    setUserPermissions(DEFAULT_USER_PERMISSIONS)
+    setUnreadNotificationCount(0)
+    setIsNotificationsOpen(false)
+    clearCachedAuthId()
+    clearReportsLookupCache()
+    clearReportsMemoryCache()
+  }, [])
+
+  const applyUserRoleData = useCallback((profile) => {
     if (profile.status && String(profile.status).toUpperCase() !== 'ACTIVE') {
-      setUser(null)
-      setCurrentUserId(null)
-      setUserDepartmentId(null)
-      clearCachedAuthId()
+      resetAuthState()
       supabase.auth.signOut().catch(console.error)
       setToast({ message: 'Your account is deactivated or inactive. Please contact an administrator.', type: 'error' })
-      return
+      return false
     }
     const fullName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim()
     // Prefer full name for display (first + last). Fall back to username, then email.
@@ -166,24 +192,25 @@ function AppInner() {
       const normalized = resolvedRoleName.toLowerCase()
       setUserRole(normalized === 'admin' ? 'admin' : normalized)
     } else if (profile.role) {
-      resolvedRoleName = profile.role
       setUserRole(normalizeRoleValue(profile.role))
     }
-  }
+    return true
+  }, [resetAuthState])
 
   useEffect(() => {
     let active = true
     const checkUser = async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { user: authUser } } = await supabase.auth.getUser()
         if (!active) return
-        setUser(user)
+        lastAuthUserIdRef.current = authUser?.id || null
+        setUser(authUser)
 
-        if (user) {
+        if (authUser) {
           const { data } = await supabase
             .from('users')
-            .select('id, first_name, last_name, user_name, role_id, department_id, position_id, status, roles(role_name, permissions), positions(position_name), departments(department_name)')
-            .eq('auth_id', user.id)
+            .select(USER_PROFILE_SELECT)
+            .eq('auth_id', authUser.id)
             .maybeSingle()
 
           if (active && data) {
@@ -200,42 +227,40 @@ function AppInner() {
 
     checkUser()
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!active) return
       const newUser = session?.user || null
+      const nextId = newUser?.id || null
 
-      // Only trigger logic if user ID actually changed to prevent loops
-      setUser(prevUser => {
-        if (prevUser?.id === newUser?.id) return prevUser
+      if (lastAuthUserIdRef.current === nextId) return
+      lastAuthUserIdRef.current = nextId
 
-        if (newUser) {
-          supabase
+      if (newUser) {
+        setUser(newUser)
+        try {
+          const { data } = await supabase
             .from('users')
-            .select('id, first_name, last_name, user_name, role_id, department_id, position_id, status, roles(role_name, permissions), positions(position_name), departments(department_name)')
+            .select(USER_PROFILE_SELECT)
             .eq('auth_id', newUser.id)
             .maybeSingle()
-            .then(({ data }) => {
-              if (active && data) {
-                setCurrentUserId(data.id || null)
-                applyUserRoleData(data)
-              }
-            })
-            .catch(err => console.error('Error fetching user data on auth state change:', err))
-        } else {
-          setCurrentUserId(null)
-          setUserName('Name of the User')
-          setUserPosition('Position')
-          setUserRole('user')
+
+          if (active && data) {
+            setCurrentUserId(data.id || null)
+            applyUserRoleData(data)
+          }
+        } catch (err) {
+          console.error('Error fetching user data on auth state change:', err)
         }
-        return newUser
-      })
+      } else {
+        resetAuthState()
+      }
     })
 
     return () => {
       active = false
       subscription?.unsubscribe()
     }
-  }, [])
+  }, [applyUserRoleData, resetAuthState])
 
   useEffect(() => {
     if (user) {
@@ -251,25 +276,29 @@ function AppInner() {
         } catch {
           // ignore storage errors
         }
+        lastAuthUserIdRef.current = authData.user.id
         setUser(authData.user)
         setToast(null)
 
+        let isActiveAccount = true
         try {
           const { data } = await supabase
             .from('users')
-            .select('id, first_name, last_name, user_name, role_id, department_id, status, roles(role_name, permissions)')
+            .select(USER_PROFILE_SELECT)
             .eq('auth_id', authData.user.id)
             .maybeSingle()
 
           if (data) {
             setCurrentUserId(data.id || null)
-            applyUserRoleData(data)
+            isActiveAccount = applyUserRoleData(data)
           }
         } catch (err) {
           console.error('Error fetching user data on login:', err)
         }
 
-        navigate('/dashboard')
+        if (isActiveAccount) {
+          navigate('/dashboard')
+        }
       }
     } catch (err) {
       setToast({ message: friendlyError(err, 'Your session could not be loaded. Please refresh the page or log in again.'), type: 'error' })
@@ -278,12 +307,12 @@ function AppInner() {
   }
 
   const refreshUserData = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
+    const { data: { user: authUser } } = await supabase.auth.getUser()
+    if (authUser) {
       const { data } = await supabase
         .from('users')
-        .select('id, first_name, last_name, user_name, role_id, department_id, status, roles(role_name, permissions)')
-        .eq('auth_id', user.id)
+        .select(USER_PROFILE_SELECT)
+        .eq('auth_id', authUser.id)
         .maybeSingle()
 
       if (data) {
@@ -310,11 +339,8 @@ function AppInner() {
     try {
       const authId = user?.id
 
-      // Optimistically clear UI state for instant feedback
-      setUser(null)
-      setUserDepartmentId(null)
-      setUnreadNotificationCount(0)
-      setIsNotificationsOpen(false)
+      // Optimistically clear UI state and caches for instant feedback
+      resetAuthState()
 
       // Wait for logging to finish before destroying the session
       await logAction({
@@ -364,21 +390,26 @@ function AppInner() {
 
   const handleNotificationSelect = (reportId, notification = null) => {
     setIsNotificationsOpen(false)
-    const isVerificationDateUp = notification?.title && String(notification.title).startsWith('Verification Date Up')
-    const isAuditScheduled = notification?.title && String(notification.title).startsWith('Audit Scheduled')
-    const isCarVoePending = notification?.title && String(notification.title).startsWith('CAR VoE Pending:')
+    const title = String(notification?.title || '')
+    const isVerificationDateUp = title.startsWith('Verification Date Up')
+    const isAuditScheduled = title.startsWith('Audit Scheduled')
+    const isCarNotification = title.startsWith('CAR VoE Pending:') || title.startsWith('New CAR Submitted:')
+    const isQddrNotification = title.startsWith('QDDR Closed:') || title.startsWith('New QDDR Submitted:')
 
-    if (isVerificationDateUp) {
-      navigate(`/reports?openRating=${reportId}`)
-    } else if (isAuditScheduled) {
+    if (isAuditScheduled) {
       navigate('/audit-tools?tab=Schedules')
-    } else if (isCarVoePending) {
-      navigate(`/reports?openCar=${reportId}`)
+    } else if ((isVerificationDateUp || isCarNotification) && reportId) {
+      navigate(`/reports?tab=car&openCar=${reportId}`)
+    } else if (isQddrNotification && reportId) {
+      navigate(`/reports?tab=qddr&openQddr=${reportId}`)
     } else {
       navigate('/reports')
       if (reportId) {
         window.setTimeout(() => {
-          const target = document.getElementById(`report-card-${reportId}`)
+          const target =
+            document.getElementById(`car-report-card-${reportId}`) ||
+            document.getElementById(`qddr-report-card-${reportId}`) ||
+            document.getElementById(`report-card-${reportId}`)
           target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }, 300)
       }
@@ -404,6 +435,11 @@ function AppInner() {
           </header>
           <Login
             onSubmit={handleSubmit}
+            onLearnMore={() => setIsLearnMoreOpen(true)}
+          />
+          <IntroModal
+            isOpen={isLearnMoreOpen}
+            onClose={() => setIsLearnMoreOpen(false)}
           />
         </div>
       ) : (

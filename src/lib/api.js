@@ -84,8 +84,14 @@ async function request(path, options = {}) {
     }
 
     if (typeof payload === 'string' && payload.trim()) {
+      let parsed = null
       try {
-        const parsed = JSON.parse(payload)
+        parsed = JSON.parse(payload)
+      } catch {
+        parsed = null
+      }
+
+      if (parsed && typeof parsed === 'object') {
         if (Array.isArray(parsed.details) && parsed.details.length > 0) {
           const detailStr = parsed.details.map(d => d.message || JSON.stringify(d)).filter(Boolean).join('\n• ')
           throw new Error(`Please check the following:\n• ${detailStr}`)
@@ -93,14 +99,8 @@ async function request(path, options = {}) {
         if (parsed.error || parsed.message) {
           throw new Error(toPlainLanguageError(parsed.error || parsed.message))
         }
-      } catch (jsonErr) {
-        if (jsonErr.message && jsonErr.message.startsWith('Please check') || jsonErr.message !== payload) {
-          // Rethrow formatted Error if it was thrown above
-          if (jsonErr instanceof Error && !jsonErr.message.includes('JSON.parse')) {
-            throw jsonErr
-          }
-        }
       }
+
       throw new Error(toPlainLanguageError(payload))
     }
 

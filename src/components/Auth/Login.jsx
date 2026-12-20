@@ -42,9 +42,9 @@ function Login({
 
         if (dbError) throw dbError
 
-        if (dbUser && String(dbUser.status).toUpperCase() === 'DEACTIVATED') {
+        if (dbUser && dbUser.status && String(dbUser.status).toUpperCase() !== 'ACTIVE') {
           await supabase.auth.signOut()
-          throw new Error('Your account has been deactivated. Please contact an administrator.')
+          throw new Error('Your account is deactivated or inactive. Please contact an administrator.')
         }
       }
 

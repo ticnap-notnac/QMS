@@ -105,6 +105,15 @@ export function LookupProvider({ children }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session) {
         reloadLookups()
+      } else if (event === 'SIGNED_OUT' || !session) {
+        setRoles([])
+        setDepartments([])
+        setSites([])
+        setPositions([])
+        setProducts([])
+        setUserSiteId(null)
+        setUserSiteName(null)
+        setError('')
       }
     })
 

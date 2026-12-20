@@ -128,6 +128,14 @@ const reportsMemoryCache = {
   inFlightPromise: null
 }
 
+export function clearReportsMemoryCache() {
+  reportsMemoryCache.cars = null
+  reportsMemoryCache.qddrs = null
+  reportsMemoryCache.ratingsMap = null
+  reportsMemoryCache.authId = null
+  reportsMemoryCache.inFlightPromise = null
+}
+
 async function fetchCarsFromSupabase() {
   const data = await request('/car?status=all&limit=500')
   return Array.isArray(data) ? data : []
