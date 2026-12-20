@@ -5,9 +5,9 @@ import { useDCCTaskReports } from './useDCCTaskReports'
 import { useCARDetails } from '../reports/useCARDetails'
 import { useAuditRunDetails } from '../audit/useAuditRunDetails'
 
-export function useDCCLogic() {
+export function useDCCLogic(authUserId = null) {
   // 1. Folder Navigation & Search Query state
-  const folderNav = useDCCFolderNav()
+  const folderNav = useDCCFolderNav(authUserId)
   const { selectedFolder, openFolder, closeFolder, openTaskFolder, closeTaskFolder, setSearchQuery } = folderNav
 
   // 2. ISO Standards & Clauses checklist logic

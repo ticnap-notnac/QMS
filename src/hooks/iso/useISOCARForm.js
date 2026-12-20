@@ -199,7 +199,9 @@ export function useISOCARForm({ userName, userAuthId, setToast, setCreatedCars, 
         details_of_nonconformance: carForm.details_of_nonconformance,
         request_date: carForm.request_date || null,
         audit_schedule_id: auditScheduleId,
-        audit_result_id: activeFinding?.id || null,
+        audit_result_id: (activeFinding?.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(activeFinding.id)))
+          ? activeFinding.id
+          : null,
         clause_ids: Array.from(allClauseIds),
         status: CAR_STATUS.OPEN,
         site_id: userSiteId

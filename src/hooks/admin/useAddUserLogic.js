@@ -269,7 +269,10 @@ export default function useAddUserLogic({ currentUserRole } = {}) {
       if (editingUser.positionId !== undefined) {
         payload.positionId = editingUser.positionId || null
         const positionObj = positions.find(p => String(p.id) === String(editingUser.positionId))
-        payload.roleId = positionObj ? positionObj.role_id : null
+        // Only update roleId when the chosen position explicitly maps to a role; never wipe an existing roleId to null
+        if (positionObj && positionObj.role_id) {
+          payload.roleId = positionObj.role_id
+        }
       }
 
       if (editingUser.departmentId !== undefined) payload.departmentId = editingUser.departmentId || null

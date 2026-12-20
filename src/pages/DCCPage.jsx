@@ -45,7 +45,7 @@ export default function DCCPage({
     carDetailsModalProps,
     isDetailsModalOpen, selectedRunDetails, setIsDetailsModalOpen,
     loadingRunDetails, runClauses, runResults, fetchRunDetails, handlePrintReport
-  } = useDCCLogic()
+  } = useDCCLogic(authUserId)
 
   const auditModalProps = {
     isDetailsModalOpen, selectedRunDetails, setIsDetailsModalOpen,

@@ -88,6 +88,13 @@ export default function QDDRDetailsModal({
     isAdminRole(userRole) ||
     ['qa officer', 'auditor', 'quality assurance', 'department manager'].includes(normalizedRole) ||
     (hasExplicitRights ? rights.includes('accept_decline_report') : false)
+  const isAlreadyClosed = String(qddr.status || '').trim().toLowerCase() === 'closed'
+  const canEditQddrResolution =
+    canCloseQddr ||
+    (hasExplicitRights
+      ? rights.includes('edit_delete_report') || rights.includes('create_qddr_report') || rights.includes('assign_report')
+      : false)
+  const isEffectiveReadOnly = Boolean(readOnly) || isAlreadyClosed || !canEditQddrResolution
 
   const handleSuggestActions = async () => {
     setSuggesting(true)
@@ -445,7 +452,7 @@ export default function QDDRDetailsModal({
           )}
 
           {/* RESOLUTION SECTION */}
-          {!readOnly ? (
+          {!isEffectiveReadOnly ? (
             <form onSubmit={handleUpdateSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px', borderTop: '1px solid #cbd5e1', paddingTop: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 4px 0' }}>
                 <h4 style={{ color: '#0891b2', fontSize: '14px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -571,7 +578,7 @@ export default function QDDRDetailsModal({
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
-                    disabled={!canCloseQddr && status !== 'closed'}
+                    disabled={!canCloseQddr || isAlreadyClosed}
                     className="input-field"
                     style={{ padding: '6px 12px', fontSize: '13px', width: '120px' }}
                   >

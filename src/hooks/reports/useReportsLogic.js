@@ -679,8 +679,12 @@ export function useReportsLogic({ currentUserId, userRole, userPermissions, auth
             const converted = await qddrFormState.fileOrDataUrlToBase64(item.file)
             if (converted?.base64) {
               finalEvidenceUrls.push(`data:${converted.mimeType};base64,${converted.base64}`)
+              continue
             }
           }
+
+          // Never silently drop non-image document attachments (PDF/DOC/DOCX) when storage upload fails
+          throw new Error(`Failed to upload attachment "${item.file.name}". Please check your connection and try again.`)
         }
       }
 

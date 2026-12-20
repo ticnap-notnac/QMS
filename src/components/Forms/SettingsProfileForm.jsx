@@ -36,8 +36,10 @@ export default function SettingsProfileForm({ userProfile = {}, setUserProfile, 
             <input
               type="email"
               value={userProfile.email}
-              onChange={(e) => setUserProfile({ ...userProfile, email: e.target.value })}
+              readOnly
+              title="Contact an administrator to change your email address"
               className="form-input"
+              style={{ opacity: 0.75, cursor: 'not-allowed' }}
             />
           </div>
           <div className="form-group">

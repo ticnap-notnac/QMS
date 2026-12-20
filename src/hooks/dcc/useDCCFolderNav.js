@@ -1,30 +1,42 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
-const RECENTLY_VIEWED_KEY = 'dcc_recently_viewed'
+const RECENTLY_VIEWED_PREFIX = 'dcc_recently_viewed_'
 const RECENTLY_VIEWED_LIMIT = 10
 
-function loadPersistedRecentlyViewed() {
+function getStorageKey(authUserId) {
+  return authUserId ? `${RECENTLY_VIEWED_PREFIX}${authUserId}` : null
+}
+
+function loadPersistedRecentlyViewed(authUserId) {
+  const key = getStorageKey(authUserId)
+  if (!key) return []
   try {
-    const raw = localStorage.getItem(RECENTLY_VIEWED_KEY)
+    const raw = localStorage.getItem(key)
     return raw ? JSON.parse(raw) : []
   } catch {
     return []
   }
 }
 
-function persistRecentlyViewed(list) {
+function persistRecentlyViewed(authUserId, list) {
+  const key = getStorageKey(authUserId)
+  if (!key) return
   try {
-    localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(list))
+    localStorage.setItem(key, JSON.stringify(list))
   } catch {
     // silent fail
   }
 }
 
-export function useDCCFolderNav() {
+export function useDCCFolderNav(authUserId = null) {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedFolder, setSelectedFolder] = useState(null)
-  const [recentlyViewed, setRecentlyViewed] = useState(loadPersistedRecentlyViewed)
+  const [recentlyViewed, setRecentlyViewed] = useState(() => loadPersistedRecentlyViewed(authUserId))
   const [selectedTaskFolder, setSelectedTaskFolder] = useState(null)
+
+  useEffect(() => {
+    setRecentlyViewed(loadPersistedRecentlyViewed(authUserId))
+  }, [authUserId])
 
   function addRecentlyViewed(item) {
     const entry = {
@@ -38,7 +50,7 @@ export function useDCCFolderNav() {
         0,
         RECENTLY_VIEWED_LIMIT,
       )
-      persistRecentlyViewed(next)
+      persistRecentlyViewed(authUserId, next)
       return next
     })
   }

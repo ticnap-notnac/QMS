@@ -147,6 +147,7 @@ const QDDRPrintTemplate = forwardRef(({ report }, ref) => {
                         key={idx}
                         src={url}
                         alt={`Evidence ${idx + 1}`}
+                        crossOrigin="anonymous"
                         style={{ maxHeight: '110px', maxWidth: '160px', objectFit: 'contain', border: '1px solid #cbd5e1', borderRadius: '4px' }}
                       />
                     ) : null

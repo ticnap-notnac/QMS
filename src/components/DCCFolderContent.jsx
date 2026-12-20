@@ -151,6 +151,14 @@ export default function DCCFolderContent({
   const canViewSystemLogs =
     isAdminRole(userRole) ||
     (hasExplicitRights && rights.includes('view_logs'))
+  const canViewIsoModules =
+    isAdminRole(userRole) ||
+    (hasExplicitPages ? pages.includes('iso') : normRole === 'auditor') ||
+    (hasExplicitRights && rights.includes('manage_iso'))
+  const canViewRecycleBin =
+    isAdminRole(userRole) ||
+    ['auditor', 'qa officer', 'quality assurance'].includes(normRole) ||
+    (hasExplicitRights && rights.includes('edit_delete_report'))
 
   const TASK_REPORT_SUBFOLDERS = [
     ...(canAccessNcr ? [{ id: 'ncr', label: 'NCR' }] : []),
@@ -332,6 +340,25 @@ export default function DCCFolderContent({
         setDownloadingReport(null)
         setDownloadingType(null)
         return
+      }
+
+      // Wait for all evidence images inside the print template to finish loading (with 3s cap)
+      const images = Array.from(elementRef.querySelectorAll('img'))
+      if (images.length > 0) {
+        await Promise.all(
+          images.map((img) => {
+            if (img.complete) return Promise.resolve()
+            return new Promise((resolve) => {
+              const timeoutId = setTimeout(resolve, 3000)
+              const done = () => {
+                clearTimeout(timeoutId)
+                resolve()
+              }
+              img.addEventListener('load', done, { once: true })
+              img.addEventListener('error', done, { once: true })
+            })
+          })
+        )
       }
 
       const opt = {
@@ -564,8 +591,10 @@ export default function DCCFolderContent({
     !queryClean || item.label.toLowerCase().includes(queryClean)
   ))
 
+  const allowedFolderIds = new Set(folderItems.map((f) => f.id))
   const filteredRecentlyViewed = applySort(recentlyViewed.filter((rv) =>
-    !queryClean || rv.label.toLowerCase().includes(queryClean)
+    allowedFolderIds.has(rv.id) &&
+    (!queryClean || rv.label.toLowerCase().includes(queryClean))
   ))
 
   // 2. ISO Standards filtering
@@ -1017,7 +1046,12 @@ export default function DCCFolderContent({
           )}
 
           {/* RECYCLE BIN */}
-          {selectedFolder?.id === 'recycle_bin' && (() => {
+          {selectedFolder?.id === 'recycle_bin' && (!canViewRecycleBin ? (
+            <div className="empty-state">
+              <ShieldAlert size={40} style={{ marginBottom: '12px', color: '#dc2626' }} />
+              <p>You do not have permission to view the Recycle Bin.</p>
+            </div>
+          ) : (() => {
             const combinedDeleted = [
               ...(recycleBinFilter !== 'qddr' ? deletedCars : []),
               ...(recycleBinFilter !== 'car' ? deletedQddrs : [])
@@ -1606,7 +1640,7 @@ export default function DCCFolderContent({
                 )}
               </div>
             )
-          })()}
+          })())}
 
           {/* ISO TERMS & COMPLIANCE POLICY */}
           {selectedFolder?.id === 'terms_policy' && (
@@ -1644,7 +1678,12 @@ export default function DCCFolderContent({
           )}
 
           {/* ISO MODULES */}
-          {selectedFolder?.id === 'iso_modules' && (
+          {selectedFolder?.id === 'iso_modules' && (!canViewIsoModules ? (
+            <div className="empty-state">
+              <ShieldAlert size={40} style={{ marginBottom: '12px', color: '#dc2626' }} />
+              <p>You do not have permission to view ISO Modules.</p>
+            </div>
+          ) : (
             <div className="flex-column full-height" style={{ gap: '20px' }}>
               {!selectedStandard ? (
                 <div>
@@ -1740,7 +1779,7 @@ export default function DCCFolderContent({
                 />
               )}
             </div>
-          )}
+          ))}
 
           {/* TASK REPORTS SUBFOLDERS GRID */}
           {selectedFolder?.id === 'task_reports' && !selectedTaskFolder && (
@@ -2156,8 +2195,8 @@ export default function DCCFolderContent({
         title={activeLightbox?.title || 'Evidence'}
       />
 
-      {/* Hidden Print Templates for PDF Generation */}
-      <div style={{ position: 'absolute', top: '-9999px', left: '-9999px', opacity: 0, pointerEvents: 'none' }}>
+      {/* Hidden Print Templates for PDF Generation (off-screen with opacity: 1 so html2canvas renders visibly) */}
+      <div style={{ position: 'fixed', top: 0, left: '-10000px', width: '800px', opacity: 1, pointerEvents: 'none' }}>
         {downloadingType === 'CAR' && <CARPrintTemplate ref={carPrintRef} report={downloadingReport} />}
         {downloadingType === 'QDDR' && <QDDRPrintTemplate ref={qddrPrintRef} report={downloadingReport} />}
       </div>

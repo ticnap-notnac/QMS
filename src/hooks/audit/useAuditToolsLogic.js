@@ -117,7 +117,7 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
     if (msg) {
       setToast({ message: msg, type: 'error' })
     } else {
-      setToast(null)
+      setToast((prev) => (prev?.type === 'error' ? null : prev))
     }
   }
 
@@ -857,8 +857,8 @@ export default function useAuditToolsLogic({ authUserId, userName = '', userRole
     if (!silent) {
       setLoading(true)
       setTemplatesLoading(true)
+      setErrorState('')
     }
-    setError('')
     try {
       const [
         { data: standardsData, error: stdError },
