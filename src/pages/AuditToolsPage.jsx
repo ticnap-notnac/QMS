@@ -21,12 +21,13 @@ export default function AuditToolsPage({ authUserId, userRole, userPermissions, 
   const availableAuditTabs = canManageAuditSchedules
     ? ['Logs', 'Reports', 'Schedules', 'Templates']
     : ['Logs', 'Reports']
+  const safeInitialTab = tabParam && availableAuditTabs.includes(tabParam) ? tabParam : 'Logs'
 
   const logic = useAuditToolsLogic({
     authUserId,
     userName,
     userRole,
-    activeTabParam: tabParam || 'Logs'
+    activeTabParam: safeInitialTab
   })
   const { activeTab, setActiveTab, activeRun } = logic
 
@@ -39,10 +40,12 @@ export default function AuditToolsPage({ authUserId, userRole, userPermissions, 
 
   useEffect(() => {
     const tab = searchParams.get('tab')
-    if (tab) {
+    if (tab && availableAuditTabs.includes(tab)) {
       setActiveTab(tab)
+    } else if (!availableAuditTabs.includes(activeTab)) {
+      setActiveTab('Logs')
     }
-  }, [searchParams, setActiveTab])
+  }, [searchParams, setActiveTab, canManageAuditSchedules, activeTab])
 
   const renderTabs = () => (
     <div className="tab-navigation">
@@ -70,13 +73,13 @@ export default function AuditToolsPage({ authUserId, userRole, userPermissions, 
     if (activeTab === 'Reports') {
       return <AuditReportsTab isInsideSettings={isInsideSettings} {...logic} />
     }
-    if (activeTab === 'Schedules') {
+    if (activeTab === 'Schedules' && canManageAuditSchedules) {
       return <AuditSchedulesTab isInsideSettings={isInsideSettings} {...logic} />
     }
-    if (activeTab === 'Templates') {
+    if (activeTab === 'Templates' && canManageAuditSchedules) {
       return <AuditTemplatesTab isInsideSettings={isInsideSettings} {...logic} />
     }
-    return null
+    return <AuditLogsTab isInsideSettings={isInsideSettings} {...logic} />
   }
 
   const mainContent = (

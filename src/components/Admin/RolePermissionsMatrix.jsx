@@ -11,6 +11,7 @@ const AVAILABLE_PAGES = [
   { key: 'dcc', label: 'DCC (Document Control)', description: 'Document control center and logs' },
   { key: 'audit_tools', label: 'Audit Tools', description: 'Audit schedules, checklists & audit runs' },
   { key: 'admin_panel', label: 'Admin Panel & Settings', description: 'System administration, roles, departments, locations' },
+  { key: 'settings', label: 'Profile & Accessibility Settings', description: 'Personal account profile, password, and accessibility preferences' },
 ]
 
 const AVAILABLE_RIGHTS = [
@@ -137,7 +138,7 @@ export default function RolePermissionsMatrix({ roles = [], onPermissionsUpdated
   const [toast, setToast] = useState(null)
 
   useEffect(() => {
-    if (roles.length > 0 && !selectedRoleId) {
+    if (roles.length > 0 && (!selectedRoleId || !roles.some(r => String(r.id) === String(selectedRoleId)))) {
       setSelectedRoleId(String(roles[0].id))
     }
   }, [roles, selectedRoleId])
@@ -198,7 +199,7 @@ export default function RolePermissionsMatrix({ roles = [], onPermissionsUpdated
   }
 
   const handleDeselectAll = () => {
-    setPermissions({ pages: ['dashboard'], rights: [] })
+    setPermissions({ pages: ['dashboard', 'settings'], rights: [] })
   }
 
   const handleResetDefault = () => {
